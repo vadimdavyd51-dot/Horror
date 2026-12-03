@@ -139,6 +139,10 @@ body.clean .overlay.show { display: flex; }
     <span class="cap">Локация</span>
     <div class="chips" id="chips"></div>
 
+    <div class="row">
+      <button class="btn" id="flipBtn" type="button" aria-pressed="false">Рассказчик: слева</button>
+    </div>
+
     <span class="cap">Озвучка</span>
     <div class="row">
       <label class="btn primary" for="file" id="fileBtn">Загрузить озвучку</label>
@@ -1678,7 +1682,7 @@ body.clean .overlay.show { display: flex; }
 
   /* ===================== камера и субтитры ===================== */
   var CIN = { A: null, words: [], sents: [], chunks: [], cam: [], punches: 0, whispers: 0, keys: 0, hasText: false };
-  var camOn = true, subOn = true, txtRaw = "", aLast = -1, aLastAt = 0, bgc2 = null, bx2 = null, SC2 = 3, subIdx = 0;
+  var flip = false, camOn = true, subOn = true, txtRaw = "", aLast = -1, aLastAt = 0, bgc2 = null, bx2 = null, SC2 = 3, subIdx = 0;
   var FACE_X = 334, FACE_Y = 296;
   var KEY_RE = /^(кров|смерт|мертв|умер|умир|убий|убит|убью|труп|тьм|темнот|тен[иьея]$|шепот|шепч|шепн|крик|кричал|крича|страх|страшн|ужас|жутк|привиден|призрак|демон|дьявол|гроб|могил|кладбищ|кошмар|безум|череп|скелет|проклят|нож$|топор|стук|скрип|шорох|дыхан|исчез|пропал|никто|нельзя|беги|помоги|осторожн|вдруг|внезапн|тишин)/;
   var WHISPER_RE = /(шепч|шепн|шепот|прошепта|тихонько|еле слышн|едва слышн|вполголоса|на ухо)/;
@@ -1993,6 +1997,11 @@ body.clean .overlay.show { display: flex; }
     $("subBtn").classList.toggle("on", subOn); $("subBtn").setAttribute("aria-pressed", subOn ? "true" : "false");
   });
   $("zoomAmt").addEventListener("input", scheduleRebuild);
+  $("flipBtn").addEventListener("click", function () {
+    flip = !flip;
+    $("flipBtn").textContent = flip ? "Рассказчик: справа" : "Рассказчик: слева";
+    $("flipBtn").classList.toggle("on", flip); $("flipBtn").setAttribute("aria-pressed", flip ? "true" : "false");
+  });
 
   // фон в двойном разрешении, чтобы при приближении картинка оставалась чёткой
   function ensureBg2() {
@@ -2102,14 +2111,14 @@ body.clean .overlay.show { display: flex; }
 
     var c = recDrive ? rg : g;
     var ta = audioT(now), cm = cameraAt(now, ta), z = cm.z;
-    c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-    if (z > 1.04 && bgc2 && bg2For === cur) {
-      var vw = W / z, vh = H / z;
-      c.drawImage(bgc2, (cm.cx - vw / 2) * SC2, (cm.cy - vh / 2) * SC2, vw * SC2, vh * SC2, 0, 0, W * SC, H * SC);
+    if (flip) c.setTransform(-1, 0, 0, 1, W * SC, 0); else c.setTransform(1, 0, 0, 1, 0, 0);
+    if (z > 1.001) {
+      var vw = W / z, vh = H / z, hi = z > 1.04 && bgc2 && bg2For === cur, sc = hi ? SC2 : SC;
+      c.drawImage(hi ? bgc2 : bgc, (cm.cx - vw / 2) * sc, (cm.cy - vh / 2) * sc, vw * sc, vh * sc, 0, 0, W * SC, H * SC);
     } else c.drawImage(bgc, 0, 0);
-    if (z > 1.001) c.setTransform(SC * z, 0, 0, SC * z, SC * (W / 2 - z * cm.cx), SC * (H / 2 - z * cm.cy));
-    else c.setTransform(SC, 0, 0, SC, 0, 0);
+    if (flip) c.setTransform(-SC * z, 0, 0, SC * z, SC * (W / 2 + z * cm.cx), SC * (H / 2 - z * cm.cy));
+    else c.setTransform(SC * z, 0, 0, SC * z, SC * (W / 2 - z * cm.cx), SC * (H / 2 - z * cm.cy));
     var L = LOCS[cur];
     L.back(c, now);
     drawMan(c, man);
