@@ -92,6 +92,8 @@ h1 {
   cursor: pointer;
 }
 .chip[aria-pressed="true"] { background-color: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+#marksBox[hidden] { display: none; }
+#marksBox .row { margin: 4px 0; align-items: center; }
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .grow { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .grow input[type=range] { flex: 1; min-width: 0; }
@@ -187,6 +189,12 @@ body.clean .overlay.show { display: flex; }
         <input type="range" id="zoomAmt" min="1" max="10" value="6">
       </div>
     </div>
+    <span class="cap">События и реакции</span>
+    <div class="row">
+      <button class="btn on" id="reBtn" type="button" aria-pressed="true">Реакции: авто</button>
+      <button class="btn" id="marksBtn" type="button" aria-expanded="false">Шпаргалка по меткам</button>
+    </div>
+    <div id="marksBox" hidden></div>
     <p class="status" id="cinInfo" role="status" aria-live="polite">Загрузите озвучку и текст: камера сама приблизится на страшных словах и шёпоте, а субтитры появятся снизу. Важные слова можно отметить звёздочками: *кровь*.</p>
 
     <span class="cap">Видео</span>
@@ -318,19 +326,19 @@ body.clean .overlay.show { display: flex; }
 
     // голова
     c.save();
-    c.translate(0, m.bob); c.translate(330, 362); c.rotate(m.tilt * 0.01745); c.translate(-330, -362);
+    c.translate(m.hx || 0, m.bob - (m.hy || 0)); c.translate(330, 362); c.rotate(m.tilt * 0.01745); c.translate(-330, -362);
     E(c, 272, 302, 11, 16, "#d9a67c");
     E(c, 388, 302, 11, 16, "#d9a67c");
     E(c, 330, 298, 58, 68, "#e9b98f");
     E(c, 330, 298, 58, 68, LG(c, 272, 0, 388, 0, [[0, "rgba(0,0,0,.35)"], [0.6, "rgba(0,0,0,0)"]]));
     PF(c, "M266 290 Q256 214 330 212 Q406 214 394 290 Q384 250 330 246 Q276 250 266 290Z", "#2a1a14");
     PF(c, "M300 222 Q326 196 356 218 Q336 214 322 226Z", "#2a1a14");
-    c.save(); c.translate(0, -m.open * 2.5);
+    c.save(); c.translate(0, -(m.open * 2.5 + (m.brow || 0)));
     PS(c, "M287 268 Q303 260 320 268", "#2a1a14", 4.5);
     PS(c, "M340 268 Q357 260 373 268", "#2a1a14", 4.5);
     c.restore();
     E(c, 304, 290, 11, 8, "#f6f0e6"); E(c, 356, 290, 11, 8, "#f6f0e6");
-    E(c, 305 + m.look, 291, 4.6, 4.6, "#1b1410"); E(c, 357 + m.look, 291, 4.6, 4.6, "#1b1410");
+    E(c, 305 + m.look + (m.lk || 0), 291, 4.6, 4.6, "#1b1410"); E(c, 357 + m.look + (m.lk || 0), 291, 4.6, 4.6, "#1b1410");
     [304, 356].forEach(function (cx) {
       c.save(); c.translate(cx, 280.5); c.scale(1, m.blink); c.translate(-cx, -280.5);
       E(c, cx, 290, 12.5, 9.5, "#e9b98f"); c.restore();
@@ -1925,7 +1933,13 @@ body.clean .overlay.show { display: flex; }
   /* --- разбор текста: слова, предложения, ключевые слова (*так* отмечаются вручную) --- */
   function parseText(raw) {
     raw = raw.replace(/\r/g, "").replace(/^﻿/, "");
-    var words = [], sents = [], autoLast = -99;
+    var words = [], sents = [], autoLast = -99, events = [], marks = [];
+    // метки [тень], [свет погас]… превращаем в служебные токены; неизвестные метки отбрасываем
+    raw = raw.replace(/\[([^\]\n]{1,40})\]/g, function (_, m) {
+      var d = MARK_BY[normMark(m)];
+      if (!d) return " ";
+      marks.push(d); return " \u00a7" + (marks.length - 1) + "\u00a7 ";
+    });
     raw.split(/\n\s*\n/).forEach(function (para, pi) {
       para = para.replace(/\s+/g, " ").trim();
       if (!para) return;
@@ -1936,6 +1950,8 @@ body.clean .overlay.show { display: flex; }
         var sent = { w0: words.length, w1: 0, para: pi, text: st, exclam: /!["»”')\]]*$/.test(st), ell: /(…|\.\.\.)["»”')\]]*$/.test(st), whisperTxt: WHISPER_RE.test(st.toLowerCase().replace(/ё/g, "е")), kw: null, kwLevel: 0 };
         st.split(" ").forEach(function (tok) {
           if (!tok) return;
+          var mm = /^\u00a7(\d+)\u00a7$/.exec(tok);
+          if (mm) { events.push({ d: marks[+mm[1]], w: words.length }); return; }
           if (tok.charAt(0) === "*") inMark = true;
           var mk = inMark;
           if (/\*+[^A-Za-zА-Яа-яЁё0-9]*$/.test(tok)) inMark = false;
@@ -1955,7 +1971,7 @@ body.clean .overlay.show { display: flex; }
       });
       inMark = false;
     });
-    return { words: words, sents: sents };
+    return { words: words, sents: sents, events: events };
   }
 
   /* --- привязка слов к звуку: слоги, паузы у знаков препинания (подбор по всему тексту), пики громкости слогов --- */
@@ -2062,7 +2078,7 @@ body.clean .overlay.show { display: flex; }
 
   /* --- план камеры --- */
   function buildPlan() {
-    var A = CIN.A; CIN.cam = []; CIN.punches = 0; CIN.whispers = 0;
+    var A = CIN.A; CIN.cam = []; CIN.punches = 0; CIN.whispers = 0; CIN.shouts = []; CIN.whisperAt = [];
     if (!A) return;
     var Z = 1.4 + 0.055 * (+$("zoomAmt").value), S = CIN.sents, segs = [], tc = 0, zc = 1, di = 0, lastPunch = -99, i;
     var drift = [1.0, 1.09, 1.03, 1.12, 1.0, 1.07];
@@ -2082,7 +2098,7 @@ body.clean .overlay.show { display: flex; }
         calm(s.t0 - 0.2);
         move(s.t0 - 0.2, Math.max(0.9, Math.min(2.4, dur * 0.8)), Z * 0.97, "s");
         hold(s.t1 + 0.05);
-        CIN.whispers++;
+        CIN.whispers++; CIN.whisperAt.push(s.t0);
         if (!isW(S[i + 1])) move(s.t1 + 0.05, 1.1, drift[(++di) % drift.length], "s");
         continue;
       }
@@ -2093,7 +2109,7 @@ body.clean .overlay.show { display: flex; }
         move(tp, 0.2, strong ? Z : 1 + (Z - 1) * 0.86, "o");
         hold(Math.max(tc + 0.7, Math.min(tp + 3.4, Math.max((kw ? kw.t1 : s.t0) + 0.6, s.t1))));
         move(tc, 0.9, drift[(++di) % drift.length], "s");
-        lastPunch = tp; CIN.punches++;
+        lastPunch = tp; CIN.punches++; if (shout) CIN.shouts.push(tp);
         continue;
       }
       if (s.ell && s.pauseAfter >= 0.6 && dur >= 1.2) { calm(s.t0); move(s.t0, dur, 1 + (Z - 1) * 0.5, "s"); }
@@ -2310,7 +2326,7 @@ body.clean .overlay.show { display: flex; }
     var A = CIN.A;
     if (!A) { setCin(txtRaw ? "Текст загружен. Загрузите озвучку, и камера с субтитрами подстроятся под неё." : ""); return; }
     if (!A.vIdx) segmentVoice(A);
-    CIN.words = []; CIN.sents = []; CIN.chunks = []; CIN.keys = 0; CIN.hasText = false;
+    CIN.words = []; CIN.sents = []; CIN.chunks = []; CIN.keys = 0; CIN.hasText = false; CIN.events = []; CIN.manual = 0;
     if (txtRaw && txtRaw.trim()) {
       var T = parseText(txtRaw);
       if (T.words.length) {
@@ -2321,16 +2337,22 @@ body.clean .overlay.show { display: flex; }
         });
         T.words.forEach(function (w) { if (w.key) CIN.keys++; });
         CIN.words = T.words; CIN.sents = T.sents; CIN.hasText = true;
+        T.events.forEach(function (e) {
+          var wl = T.words, t = e.w < wl.length ? wl[e.w].t0 - 0.05 : wl[wl.length - 1].t1;
+          CIN.events.push({ d: e.d, id: e.d.id, t: Math.max(0, t) }); CIN.manual++;
+        });
         buildChunks();
       }
     }
     if (!CIN.hasText) CIN.sents = sentencesFromAudio(A);
     buildPlan();
+    mergeAutoEvents();
     if (CIN.cam.some(function (s) { return s.z1 > 1.05; })) ensureBg2();
     var msg = [];
     if (CIN.hasText) msg.push("Текст: " + CIN.words.length + " слов, выделено " + CIN.keys);
     else msg.push("Текста нет: камера работает только по звуку");
     msg.push("камера: " + CIN.punches + " резких наездов, " + CIN.whispers + " «на ушко»");
+    msg.push("метки: " + CIN.manual + ", авто-реакций: " + (CIN.events.length - CIN.manual));
     if (A.fake) msg.push("озвучку разобрать не удалось, тайминг примерный");
     setCin(msg.join(". ") + ".");
   }
@@ -2416,6 +2438,200 @@ body.clean .overlay.show { display: flex; }
   }
 
 
+  /* ===================== метки: события в кадре и реакции рассказчика ===================== */
+  function normMark(t) { return t.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+  var MARKS = [
+    { id: "dark", kind: "ev", names: ["свет погас", "темно", "свет выключили", "выключи свет", "погас свет"], tip: "свет гаснет, через 7 секунд возвращается сам" },
+    { id: "light", kind: "ev", names: ["свет", "включи свет", "свет включили", "свет вернулся"], tip: "свет возвращается" },
+    { id: "shadow", kind: "ev", names: ["тень", "силуэт"], tip: "в кадре появляется тёмный силуэт" },
+    { id: "door", kind: "ev", names: ["дверь", "скрип двери"], tip: "дверь медленно приоткрывается, скрип" },
+    { id: "eyes", kind: "ev", names: ["глаза", "глаза в темноте"], tip: "в темноте светятся глаза" },
+    { id: "flash", kind: "ev", names: ["вспышка", "молния"], tip: "вспышка света, на миг виден силуэт, раскат грома" },
+    { id: "silence", kind: "ev", names: ["тишина", "тихо"], tip: "звуки обрываются на 3 секунды" },
+    { id: "look", kind: "re", names: ["оглянулся", "оглянулась", "оглядывается"], tip: "рассказчик оглядывается на комнату" },
+    { id: "jolt", kind: "re", names: ["вздрогнул", "вздрогнула", "вздрогнуть"], tip: "резко вздрагивает" },
+    { id: "freeze", kind: "re", names: ["замер", "замерла", "замереть"], tip: "замирает, не моргает" }
+  ];
+  var MARK_BY = {};
+  MARKS.forEach(function (m) { m.names.forEach(function (n) { MARK_BY[normMark(n)] = m; }); });
+  var autoRe = true, evPtr = 0, evLastTa = -1;
+  var EV = {};
+  function resetEvents() {
+    EV = { dark: 0, darkTo: 0, darkBack: 0, shadow: null, door: null, eyes: null, fl0: -1e9, look: null, jolt: -1e9, freeze: -1e9, freezeDur: 0 };
+  }
+  resetEvents();
+  function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function evSnd(fn) { if (!ctx || !amb.bus || !amb.on) return; try { fn(ctx.currentTime + 0.03); } catch (e) {} }
+  function clickSnd(t) { burst(amb.bus, t, 0.012, 0.5, "bandpass", 2400, 1.4); tone(amb.bus, "sine", 150, 55, t, 0.1, 0.3, 0.002); }
+  function fireMark(id, now) {
+    now = now || performance.now();
+    switch (id) {
+      case "dark": EV.darkTo = 1; EV.darkBack = now + 7000; evSnd(clickSnd); break;
+      case "light": EV.darkTo = 0; EV.darkBack = 0; evSnd(clickSnd); break;
+      case "shadow": EV.shadow = { t0: now, dur: 3400 }; break;
+      case "door":
+        EV.door = { t0: now, dur: 4200 };
+        evSnd(function (t) {
+          if (FLOORCREAK) playBuf(amb.bus, FLOORCREAK, t, 0.5, 0.72); else if (CREAKS.length) playBuf(amb.bus, pick(CREAKS), t, 0.3, 0.8);
+          burst(amb.bus, t + 3.85, 0.03, 0.3, "lowpass", 400, 0.7);
+        });
+        break;
+      case "eyes": EV.eyes = { t0: now, dur: 3800 }; break;
+      case "flash":
+        EV.fl0 = now; EV.shadow = { t0: now, dur: 700, hard: true };
+        evSnd(function (t) { burst(amb.bus, t, 0.09, 0.35, "lowpass", 1200, 0.7); rumble(amb.bus, t + 0.5, 3.4, 0.6); });
+        break;
+      case "silence":
+        evSnd(function (t) { var g = amb.bus.gain, base = amb.vol * 2; g.cancelScheduledValues(t); g.setTargetAtTime(0.0001, t, 0.1); g.setTargetAtTime(base, t + 3.1, 0.35); });
+        break;
+      case "look": EV.look = { t0: now, dur: 2200 }; break;
+      case "jolt": EV.jolt = now; break;
+      case "freeze": EV.freeze = now; EV.freezeDur = 3000; break;
+    }
+  }
+  function runEvents(now, ta) {
+    var E_ = CIN.events;
+    if (ta < 0 || !E_ || !E_.length) { evLastTa = -1; return; }
+    if (evLastTa < 0 || ta < evLastTa - 0.3 || ta > evLastTa + 1.5) {
+      if (evLastTa >= 0) resetEvents();
+      evPtr = 0; while (evPtr < E_.length && E_[evPtr].t < ta - 0.15) evPtr++;
+    }
+    evLastTa = ta;
+    while (evPtr < E_.length && E_[evPtr].t <= ta) { fireMark(E_[evPtr].id, now); evPtr++; }
+  }
+  // авто-реакции: вздрагивает на крике, замирает на шёпоте (метки автора важнее)
+  function mergeAutoEvents() {
+    var ev = CIN.events, near = function (id, t, d) { return ev.some(function (e) { return e.id === id && Math.abs(e.t - t) < d; }); };
+    if (autoRe && CIN.A) {
+      var last = -99;
+      (CIN.shouts || []).forEach(function (t) { if (t - last < 8 || near("jolt", t, 3)) return; ev.push({ d: MARK_BY["вздрогнул"], id: "jolt", t: t + 0.05 }); last = t; });
+      last = -99;
+      (CIN.whisperAt || []).forEach(function (t) { if (t - last < 10 || near("freeze", t, 4)) return; ev.push({ d: MARK_BY["замер"], id: "freeze", t: t }); last = t; });
+    }
+    ev.sort(function (a, b) { return a.t - b.t; });
+  }
+  function updateEvents(now, dt) {
+    if (EV.darkBack && now > EV.darkBack) { EV.darkTo = 0; EV.darkBack = 0; }
+    EV.dark += (EV.darkTo - EV.dark) * Math.min(1, dt / (EV.darkTo > EV.dark ? 140 : 700));
+    var hx = 0, lk = 0, jk = 0, fz = 0, brow = 0, u;
+    if (EV.look) {
+      u = (now - EV.look.t0) / EV.look.dur;
+      if (u >= 1) EV.look = null;
+      else { var k = u < 0.2 ? sm(u / 0.2) : u < 0.65 ? 1 : 1 - sm((u - 0.65) / 0.35); hx = 15 * k; lk = 6.5 * k; brow = 2 * k; }
+    }
+    var ju = (now - EV.jolt) / 1000;
+    if (ju >= 0 && ju < 0.6) { jk = Math.pow(1 - ju / 0.6, 2) * (0.65 + 0.35 * Math.cos(ju * 32)); brow += 6 * jk; }
+    var fu = now - EV.freeze;
+    if (fu >= 0 && fu < EV.freezeDur) fz = sm(fu / 150) * (1 - sm((fu - (EV.freezeDur - 500)) / 500));
+    man.hx = hx; man.lk = lk; man.jolt = jk; man.hy = jk * 5; man.brow = brow + 2.5 * fz;
+    man.tilt = man.tilt * (1 - 0.9 * fz) + jk * 5;
+    man.br = 1 + (man.br - 1) * (1 - fz);
+    man.look *= (1 - fz);
+    if (fz > 0.3) man.blink = 0;
+  }
+  function flashK(now) {
+    var t = now - EV.fl0;
+    if (t < 0 || t > 700) return 0;
+    if (t < 70) return 0.9; if (t < 130) return 0.12; if (t < 220) return 0.8;
+    return 0.8 * (1 - (t - 220) / 480);
+  }
+  function silhouette(c, x, y, h, a) {
+    var sc = h / 330;
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.shadowColor = "rgba(185,200,235," + (0.5 * a).toFixed(2) + ")"; c.shadowBlur = 22;
+    c.fillStyle = "rgba(2,2,5," + a.toFixed(3) + ")"; c.strokeStyle = c.fillStyle; c.lineCap = "round";
+    c.beginPath(); c.ellipse(0, -300, 22, 30, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-14, -272); c.lineTo(14, -272); c.lineTo(46, -250); c.lineTo(40, -110); c.lineTo(22, 0); c.lineTo(-22, 0); c.lineTo(-40, -110); c.lineTo(-46, -250); c.closePath(); c.fill();
+    c.lineWidth = 15; c.beginPath();
+    c.moveTo(-44, -246); c.quadraticCurveTo(-62, -150, -54, -60); c.moveTo(44, -246); c.quadraticCurveTo(62, -150, 54, -60); c.stroke();
+    c.restore();
+  }
+  function drawDoor(c, x, y, w, h, o, al) {
+    c.save(); c.globalAlpha = al;
+    R(c, x - 8, y - 10, w + 16, h + 10, "#0a0807");
+    c.fillStyle = "#04050a"; c.fillRect(x, y, w, h);
+    var gr = c.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, "rgba(120,140,200," + (0.55 * o).toFixed(2) + ")"); gr.addColorStop(1, "rgba(30,36,60," + (0.55 * o).toFixed(2) + ")");
+    c.fillStyle = gr; c.fillRect(x, y, w, h);
+    var lw = w * (1 - 0.85 * o), pr = 26 * o;
+    poly(c, [[x + w, y], [x + w - lw, y + pr], [x + w - lw, y + h - pr], [x + w, y + h]], "#1c1410");
+    E(c, x + w - lw + 9, y + h * 0.52, 3.5, 3.5, "#6a5a3a");
+    if (o > 0.02) glow(c, x + w * 0.3, y + h, 170 * o, [170, 190, 255], 0.22 * o);
+    c.restore();
+  }
+  function drawEvents(c, now) {
+    if (EV.dark > 0.004) {
+      c.fillStyle = "rgba(2,3,8," + (0.86 * EV.dark).toFixed(3) + ")"; c.fillRect(-W, -H, 3 * W, 3 * H);
+      glow(c, 330, 330, 240, [255, 170, 100], 0.1 * EV.dark);
+    }
+    var sh = EV.shadow, u;
+    if (sh) {
+      u = (now - sh.t0) / sh.dur;
+      if (u >= 1) EV.shadow = null;
+      else {
+        var a = sh.hard ? (u < 0.15 ? 0.95 : 0.95 * (1 - sm((u - 0.5) / 0.5))) : 0.9 * sm(u / 0.12) * (1 - sm((u - 0.8) / 0.2));
+        silhouette(c, 1090 - 40 * u + Math.sin(now / 600) * 3, 668, 330 * (1 + 0.07 * u), a);
+      }
+    }
+    var dr = EV.door;
+    if (dr) {
+      u = (now - dr.t0) / dr.dur;
+      if (u >= 1) EV.door = null;
+      else if (cur !== 3 && cur !== 6) {
+        var o = u < 0.4 ? sm(u / 0.4) : u < 0.72 ? 1 : 1 - sm((u - 0.72) / 0.28);
+        drawDoor(c, 1168, 330, 92, 330, o, sm(u / 0.08) * (1 - sm((u - 0.95) / 0.05)));
+      }
+    }
+    var ey = EV.eyes;
+    if (ey) {
+      u = (now - ey.t0) / ey.dur;
+      if (u >= 1) EV.eyes = null;
+      else {
+        var ea = sm(u / 0.1) * (1 - sm((u - 0.85) / 0.15)), bl = (u > 0.45 && u < 0.5) ? 0.1 : 1, ex = 1150, eyy = 300 + Math.sin(now / 500) * 2;
+        glow(c, ex, eyy, 70, [255, 200, 80], 0.35 * ea);
+        [-22, 22].forEach(function (dx) {
+          E(c, ex + dx, eyy, 10, 6 * bl + 0.6, "rgba(255,226,120," + ea.toFixed(2) + ")");
+          E(c, ex + dx, eyy, 2, 5 * bl, "rgba(20,10,0," + ea.toFixed(2) + ")");
+        });
+      }
+    }
+  }
+  function buildMarksBox() {
+    var box = $("marksBox"); box.textContent = "";
+    var p = document.createElement("p"); p.className = "small";
+    p.textContent = "Поставьте метку в тексте перед нужным словом, например: Я подошёл к окну и [тень] увидел… Метки не показываются в субтитрах. Нажмите на метку: она сработает в кадре и скопируется.";
+    box.appendChild(p);
+    [["ev", "События в кадре"], ["re", "Реакции рассказчика"]].forEach(function (g) {
+      var t = document.createElement("span"); t.className = "cap"; t.textContent = g[1]; box.appendChild(t);
+      MARKS.filter(function (m) { return m.kind === g[0]; }).forEach(function (m) {
+        var row = document.createElement("div"); row.className = "row";
+        var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = "[" + m.names[0] + "]";
+        var d = document.createElement("span"); d.className = "small"; d.textContent = m.tip + (m.names.length > 1 ? " (то же: " + m.names.slice(1).join(", ") + ")" : "");
+        b.addEventListener("click", function () {
+          try { ensureCtx(); } catch (e) {}
+          fireMark(m.id);
+          var txt = "[" + m.names[0] + "]";
+          var ok = function () { setCin("Метка " + txt + " скопирована. Вставьте её в текст перед нужным словом."); };
+          var no = function () { setCin("Метка: " + txt + ". Впишите её в текст перед нужным словом."); };
+          try { navigator.clipboard.writeText(txt).then(ok, no); } catch (e) { no(); }
+        });
+        row.appendChild(b); row.appendChild(d); box.appendChild(row);
+      });
+    });
+  }
+  buildMarksBox();
+  $("marksBtn").addEventListener("click", function () {
+    var box = $("marksBox"), open = box.hidden;
+    box.hidden = !open; $("marksBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    $("marksBtn").textContent = open ? "Скрыть шпаргалку" : "Шпаргалка по меткам";
+  });
+  $("reBtn").addEventListener("click", function () {
+    autoRe = !autoRe;
+    $("reBtn").textContent = autoRe ? "Реакции: авто" : "Реакции: выкл";
+    $("reBtn").classList.toggle("on", autoRe); $("reBtn").setAttribute("aria-pressed", autoRe ? "true" : "false");
+    scheduleRebuild();
+  });
+
   /* ===================== главный цикл ===================== */
   function rawLevel(now) {
     if (mode === "test") {
@@ -2490,6 +2706,7 @@ body.clean .overlay.show { display: flex; }
     var c = recDrive ? rg : g;
     var ta = audioT(now), cm = cameraAt(now, ta), z = cm.z;
     curCam = cm;
+    runEvents(now, ta); updateEvents(now, dt);
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     if (flip) c.setTransform(-1, 0, 0, 1, W * SC, 0); else c.setTransform(1, 0, 0, 1, 0, 0);
     if (z > 1.001) {
@@ -2500,19 +2717,21 @@ body.clean .overlay.show { display: flex; }
     else c.setTransform(SC * z, 0, 0, SC * z, SC * (W / 2 - z * cm.cx), SC * (H / 2 - z * cm.cy));
     var L = LOCS[cur];
     L.back(c, now);
-    drawMan(c, man);
+    c.save(); c.translate(0, -(man.jolt || 0) * 9); drawMan(c, man); c.restore();
     L.front(c, now);
+    drawEvents(c, now);
     c.setTransform(SC, 0, 0, SC, 0, 0);
     var vg = c.createRadialGradient(640, 360, 380 - 150 * cm.k, 640, 360, 760 - 120 * cm.k);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0," + (0.72 + 0.12 * cm.k).toFixed(2) + ")");
     c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    var fk = flashK(now); if (fk > 0.01) { c.fillStyle = "rgba(210,225,255," + (fk * 0.55).toFixed(3) + ")"; c.fillRect(0, 0, W, H); }
     drawSubs(c, ta);
     c.setTransform(SC, 0, 0, SC, 0, 0);
     if (fade > 0.001) { c.fillStyle = "rgba(0,0,0," + fade.toFixed(3) + ")"; c.fillRect(0, 0, W, H); }
     if (recDrive) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(rc, 0, 0); }
   }
   requestAnimationFrame(frame);
-  window.__rk = { CIN: CIN, audio: audio, rebuild: rebuildCin, step: step };
+  window.__rk = { CIN: CIN, audio: audio, rebuild: rebuildCin, step: step, fire: fireMark, EV: function () { return EV; } };
 
   function lightning() {
     var n = 0;
