@@ -1717,7 +1717,7 @@ body.clean .overlay.show { display: flex; }
     var v = new Uint8Array(n);
     for (i = 0; i < n; i++) v[i] = L[i] > thr ? 1 : 0;
     i = 0;
-    while (i < n) { if (v[i]) { i++; continue; } j = i; while (j < n && !v[j]) j++; if (i > 0 && j < n && j - i <= 6) for (k = i; k < j; k++) v[k] = 1; i = j; }
+    while (i < n) { if (v[i]) { i++; continue; } j = i; while (j < n && !v[j]) j++; if (i > 0 && j < n && j - i <= 4) for (k = i; k < j; k++) v[k] = 1; i = j; }
     i = 0;
     while (i < n) { if (!v[i]) { i++; continue; } j = i; while (j < n && v[j]) j++; if (j - i < 3) for (k = i; k < j; k++) v[k] = 0; i = j; }
     var vc = new Int32Array(n + 1), idx = [];
@@ -1728,7 +1728,7 @@ body.clean .overlay.show { display: flex; }
     while (i <= lastI) {
       if (v[i]) { i++; continue; }
       j = i; while (j <= lastI && !v[j]) j++;
-      if (j - i >= 12) pauses.push({ t0: i * A.hop, t1: j * A.hop, p: vc[i] * A.hop });
+      if (j - i >= 6) pauses.push({ t0: i * A.hop, t1: j * A.hop, p: vc[i] * A.hop, len: (j - i) * A.hop });
       i = j;
     }
     A.v = v; A.vc = vc; A.vIdx = idx; A.pauses = pauses; A.tStart = first * A.hop; A.tEnd = (lastI + 1) * A.hop;
@@ -1752,6 +1752,11 @@ body.clean .overlay.show { display: flex; }
     return c ? s / c : -60;
   }
 
+  function sylCount(c) {
+    var n = 0, d = 0;
+    for (var i = 0; i < c.length; i++) { var ch = c.charAt(i); if ("аеиоуыэюяaeiouy".indexOf(ch) >= 0) n++; else if (ch >= "0" && ch <= "9") d++; }
+    return n + d * 1.5 || 0.3;
+  }
   /* --- разбор текста: слова, предложения, ключевые слова (*так* отмечаются вручную) --- */
   function parseText(raw) {
     raw = raw.replace(/\r/g, "").replace(/^﻿/, "");
@@ -1772,11 +1777,12 @@ body.clean .overlay.show { display: flex; }
           var txt = tok.replace(/\*/g, "");
           if (!txt) return;
           var clean = txt.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]/g, "");
+          if (!clean) { if (words.length) words[words.length - 1].txt += " " + txt; return; }
           var caps = clean.length >= 3 && txt === txt.toUpperCase() && /[A-ZА-ЯЁ]/.test(txt);
           var key = mk ? 2 : 0;
           if (!key && caps) key = 1.5;
           else if (!key && clean && KEY_RE.test(clean) && words.length - autoLast >= 5) { key = 1; autoLast = words.length; }
-          words.push({ txt: txt, clean: clean, wt: Math.max(2, clean.length), key: key, t0: 0, t1: 0 });
+          words.push({ txt: txt, clean: clean, wt: sylCount(clean), key: key, t0: 0, t1: 0 });
         });
         sent.w1 = words.length;
         if (sent.w1 > sent.w0) sents.push(sent);
@@ -1787,36 +1793,103 @@ body.clean .overlay.show { display: flex; }
     return { words: words, sents: sents };
   }
 
-  /* --- привязка слов к звуку: речь по длине слов, подстройка по паузам на концах предложений --- */
+  /* --- привязка слов к звуку: слоги, паузы у знаков препинания (подбор по всему тексту), пики громкости слогов --- */
   function alignWords(T, A) {
-    var words = T.words, sents = T.sents, hop = A.hop, i, W = 0, cw = [0];
-    for (i = 0; i < words.length; i++) { W += words[i].wt; cw.push(W); }
-    var Vt = A.vTot, anchors = [{ w: 0, p: 0 }], lastA = anchors[0], bi = 0;
-    for (var j = 0; j < sents.length - 1; j++) {
-      var wEnd = cw[sents[j].w1];
-      var exp = lastA.p + (wEnd - lastA.w) * (Vt - lastA.p) / Math.max(1, W - lastA.w);
-      var win = Math.max(0.6, Math.min(2.5, 0.6 * (exp - lastA.p)));
-      var best = -1, bd = 1e9;
-      for (var k = bi; k < A.pauses.length; k++) {
-        var d = Math.abs(A.pauses[k].p - exp);
-        if (A.pauses[k].p > exp + win) break;
-        if (d <= win && d < bd && A.pauses[k].p > lastA.p + 0.3) { bd = d; best = k; }
-      }
-      if (best >= 0) { lastA = { w: wEnd, p: A.pauses[best].p }; anchors.push(lastA); bi = best + 1; }
+    var words = T.words, sents = T.sents, hop = A.hop, i, j, n = words.length, cs = [0];
+    for (i = 0; i < n; i++) cs.push(cs[i] + words[i].wt);
+    var St = cs[n], Vt = A.vTot, rate = Vt / Math.max(1e-6, St);
+    // границы в тексте: после слов со знаком препинания и в конце абзацев
+    var tb = [{ w: 0, S: 0, strong: true }], sentEnd = {};
+    sents.forEach(function (s, k) { sentEnd[s.w1] = (k + 1 < sents.length && sents[k + 1].para !== s.para) ? 2 : 1; });
+    for (i = 1; i < n; i++) {
+      var tx = words[i - 1].txt, st = /[.!?…]["»”')\]]*$/.test(tx) || sentEnd[i] === 2, wk = /[,;:—–]["»”')\]]*$/.test(tx);
+      if (st || wk) tb.push({ w: i, S: cs[i], strong: st });
     }
-    anchors.push({ w: W, p: Vt });
-    function posOf(w) {
-      for (var a = 1; a < anchors.length; a++) {
-        if (w <= anchors[a].w) { var A0 = anchors[a - 1], A1 = anchors[a]; return A0.p + (w - A0.w) * (A1.p - A0.p) / Math.max(1e-6, A1.w - A0.w); }
+    tb.push({ w: n, S: St, strong: true });
+    var ab = [{ p: 0, len: 9, t1: A.tStart }];
+    A.pauses.forEach(function (q) { ab.push({ p: q.p, len: q.len, t0: q.t0, t1: q.t1 }); });
+    ab.push({ p: Vt, len: 9, t0: A.tEnd });
+    var N = tb.length, M = ab.length, MAXK = 5, INF = 1e18;
+    function skipT(k) { return tb[k].strong ? 1.6 : 0.35; }
+    function skipA(k) { return ab[k].len >= 0.4 ? 0.9 : 0.2; }
+    var D = new Float64Array(N * M).fill(INF), P = new Int32Array(N * M).fill(-1);
+    D[0] = 0;
+    for (i = 0; i < N - 1; i++) {
+      for (j = 0; j < M - 1; j++) {
+        var d0 = D[i * M + j];
+        if (d0 >= INF) continue;
+        var cT = 0;
+        for (var di = 1; di <= MAXK && i + di < N; di++) {
+          if (di > 1) cT += skipT(i + di - 1);
+          var cA = 0, exp = (tb[i + di].S - tb[i].S) * rate;
+          for (var dj = 1; dj <= MAXK && j + dj < M; dj++) {
+            if (dj > 1) cA += skipA(j + dj - 1);
+            var act = ab[j + dj].p - ab[j].p, rel = (act - exp) / (exp + 0.4), cost = d0 + 4 * rel * rel + cT + cA;
+            var tgt = tb[i + di], pz = ab[j + dj];
+            if (tgt.strong && pz.len < 0.28 && j + dj < M - 1) cost += 0.5;
+            if (!tgt.strong && pz.len >= 0.5) cost += 0.25;
+            var id = (i + di) * M + (j + dj);
+            if (cost < D[id]) { D[id] = cost; P[id] = i * M + j; }
+          }
+        }
       }
-      return Vt;
     }
-    for (i = 0; i < words.length; i++) { words[i].t0 = tAtP(A, posOf(cw[i])); words[i].t1 = Math.max(words[i].t0 + 0.05, tEndP(A, posOf(cw[i + 1]))); }
+    var path = [], cur = (N - 1) * M + (M - 1);
+    if (D[cur] >= INF) { path = [[0, 0], [N - 1, M - 1]]; }
+    else { while (cur >= 0) { path.push([Math.floor(cur / M), cur % M]); cur = P[cur]; } path.reverse(); }
+    // внутри каждого отрезка между опорами: слоги -> время
+    for (var k = 0; k + 1 < path.length; k++) {
+      var bi0 = tb[path[k][0]], bi1 = tb[path[k + 1][0]], a0 = ab[path[k][1]], a1 = ab[path[k + 1][1]];
+      var tS = a0.t1, tE = a1.t0 !== undefined ? a1.t0 : A.tEnd;
+      if (tE <= tS) tE = tS + 0.05;
+      var fs = Math.round(tS / hop), fe = Math.round(tE / hop), w0 = bi0.w, w1 = bi1.w, Sg = bi1.S - bi0.S;
+      var p0 = A.vc[Math.min(fs, A.vc.length - 1)] * hop, p1 = A.vc[Math.min(fe, A.vc.length - 1)] * hop;
+      var bounds = [];  // реальное время границ слов: w0..w1
+      var nuc = findNuclei(A, fs, fe);
+      var useNuc = nuc.length >= 2 && Math.abs(nuc.length - Sg) <= Math.max(1, 0.2 * Sg);
+      for (i = w0; i <= w1; i++) {
+        var c = cs[i] - bi0.S, tt;
+        if (i === w0) tt = tS;
+        else if (i === w1) tt = tE;
+        else if (useNuc) {
+          var q = Math.max(1, Math.min(nuc.length - 1, Math.round(c * nuc.length / Sg)));
+          tt = valleyTime(A, nuc[q - 1], nuc[q], hop);
+        } else tt = tAtP(A, p0 + (p1 - p0) * c / Math.max(1e-6, Sg));
+        if (bounds.length && tt < bounds[bounds.length - 1]) tt = bounds[bounds.length - 1];
+        bounds.push(tt);
+      }
+      for (i = w0; i < w1; i++) {
+        words[i].t0 = bounds[i - w0];
+        words[i].t1 = i + 1 === w1 ? Math.max(bounds[i - w0] + 0.05, i + 1 === w1 ? tE : bounds[i - w0 + 1]) : bounds[i - w0 + 1];
+      }
+    }
+  }
+  // пики громкости = ядра слогов
+  function findNuclei(A, fs, fe) {
+    var L = A.L, e = [], out = [], i;
+    fs = Math.max(1, fs); fe = Math.min(L.length - 1, fe);
+    for (i = fs; i < fe; i++) e.push(A.v[i] ? (L[i - 1] + 2 * L[i] + L[i + 1]) / 4 : -100);
+    for (i = 2; i < e.length - 2; i++) {
+      var x = e[i];
+      if (x < -90 || x < e[i - 1] || x < e[i + 1] || x <= e[i - 2] || x < e[i + 2]) continue;
+      var lm = x, rm = x, k;
+      for (k = 1; k <= 8 && i - k >= 0; k++) lm = Math.min(lm, e[i - k]);
+      for (k = 1; k <= 8 && i + k < e.length; k++) rm = Math.min(rm, e[i + k]);
+      if (x - Math.max(lm, rm) < 2.5) continue;
+      if (out.length && i + fs - out[out.length - 1] < 5) { if (x > L[out[out.length - 1]]) out[out.length - 1] = i + fs; continue; }
+      out.push(i + fs);
+    }
+    return out;
+  }
+  function valleyTime(A, f0, f1, hop) {
+    var best = f0, bv = 1e9;
+    for (var i = f0; i <= f1; i++) { var v = A.v[i] ? A.L[i] : -120; if (v < bv) { bv = v; best = i; } }
+    return (best + 0.5) * hop;
   }
 
   function sentencesFromAudio(A) {
     var out = [], edges = [A.tStart], i;
-    A.pauses.forEach(function (p) { edges.push(p.t0, p.t1); });
+    A.pauses.forEach(function (p) { if (p.len >= 0.3) edges.push(p.t0, p.t1); });
     edges.push(A.tEnd);
     for (i = 0; i + 1 < edges.length; i += 2) out.push({ t0: edges[i], t1: edges[i + 1], kw: null, kwLevel: 0, exclam: false, ell: false, whisperTxt: false });
     return out;
