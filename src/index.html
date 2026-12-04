@@ -179,7 +179,7 @@ body.clean .overlay.show { display: flex; }
       <button class="btn on" id="subBtn" type="button" aria-pressed="true">Субтитры: вкл</button>
     </div>
     <div class="row">
-      <button class="btn on" id="styleBtn" type="button" aria-pressed="true">Стиль субтитров: комикс</button>
+      <button class="btn on" id="styleBtn" type="button">Стиль субтитров: облачко</button>
     </div>
     <div class="row">
       <div class="grow">
@@ -1685,7 +1685,7 @@ body.clean .overlay.show { display: flex; }
 
   /* ===================== камера и субтитры ===================== */
   var CIN = { A: null, words: [], sents: [], chunks: [], cam: [], punches: 0, whispers: 0, keys: 0, hasText: false };
-  var subStyle = 1, flip = false, camOn = true, subOn = true, txtRaw = "", aLast = -1, aLastAt = 0, bgc2 = null, bx2 = null, SC2 = 3, subIdx = 0;
+  var subStyle = 2, curCam = null, flip = false, camOn = true, subOn = true, txtRaw = "", aLast = -1, aLastAt = 0, bgc2 = null, bx2 = null, SC2 = 3, subIdx = 0;
   var FACE_X = 334, FACE_Y = 296;
   var KEY_RE = /^(кров|смерт|мертв|умер|умир|убий|убит|убью|труп|тьм|темнот|тен[иьея]$|шепот|шепч|шепн|крик|кричал|крича|страх|страшн|ужас|жутк|привиден|призрак|демон|дьявол|гроб|могил|кладбищ|кошмар|безум|череп|скелет|проклят|нож$|топор|стук|скрип|шорох|дыхан|исчез|пропал|никто|нельзя|беги|помоги|осторожн|вдруг|внезапн|тишин)/;
   var WHISPER_RE = /(шепч|шепн|шепот|прошепта|тихонько|еле слышн|едва слышн|вполголоса|на ухо)/;
@@ -2038,7 +2038,73 @@ body.clean .overlay.show { display: flex; }
     }
     c.restore();
   }
+  /* --- субтитры-облачко: белое облачко с хвостиком к рту рассказчика, текст внутри --- */
+  function drawSubsBubble(c, t) {
+    var ch = CIN.chunks;
+    if (!subOn || !ch.length || t < 0) return;
+    if (subIdx >= ch.length || ch[subIdx].a > t) subIdx = 0;
+    while (subIdx + 1 < ch.length && ch[subIdx + 1].a <= t) subIdx++;
+    var k = ch[subIdx];
+    if (t < k.a || t > k.b) return;
+    var cm = curCam || { z: 1, cx: W / 2, cy: H / 2 }, age = t - k.a, u = Math.min(1, age / 0.2), pop = Math.max(0.01, backOut(u));
+    var base = 62, big = 86, ws = [], i, sp;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.lineCap = "round";
+    c.font = "italic 900 " + base + "px " + COMIC_FONT; sp = c.measureText(" ").width * 0.8;
+    for (i = 0; i < k.words.length; i++) {
+      var w = k.words[i], size = w.key ? big : base;
+      if (w.key && t >= w.t0) size *= 1 + 0.14 * Math.max(0, 1 - (t - w.t0) / 0.25);
+      c.font = "italic 900 " + size.toFixed(1) + "px " + COMIC_FONT;
+      var up = w.txt.toUpperCase();
+      ws.push({ w: w, up: up, size: size, wd: c.measureText(up).width });
+    }
+    // строки: одна, если помещается, иначе две примерно равные
+    var tot = 0; ws.forEach(function (o, q) { tot += o.wd + (q ? sp : 0); });
+    var lines = [ws], MAXW = 860;
+    if (tot > MAXW && ws.length > 1) {
+      var acc = 0, cut = 1;
+      for (i = 0; i < ws.length; i++) { acc += ws[i].wd + (i ? sp : 0); if (acc >= tot / 2) { cut = Math.max(1, Math.min(ws.length - 1, i + (acc - tot / 2 > ws[i].wd / 2 ? 0 : 1))); break; } }
+      lines = [ws.slice(0, cut), ws.slice(cut)];
+    }
+    var lw = lines.map(function (ln) { var a = 0; ln.forEach(function (o, q) { a += o.wd + (q ? sp : 0); }); return a; });
+    var maxW = Math.max.apply(null, lw), lineH = big * 1.02, textH = lines.length * lineH;
+    var a = maxW / 2 * 1.2 + 56, b = textH / 2 * 1.25 + 34, fit = Math.min(1, 1500 / (2 * a));
+    // положение рта на экране и место облачка
+    var z = cm.z, px = flip ? SC * (z * (cm.cx - FACE_X) + W / 2) : SC * (z * (FACE_X - cm.cx) + W / 2), py = SC * (z * (FACE_Y + 16 - cm.cy) + H / 2);
+    var dirx = px < 960 ? 1 : -1, bx = px + dirx * (a * fit + 90 + 60 * z), by = py - (190 + 90 * z) - b * fit * 0.2;
+    bx = Math.max(40 + a * fit, Math.min(1920 - 40 - a * fit, bx)); by = Math.max(40 + b * fit, Math.min(1080 - 40 - b * fit, by));
+    by += Math.sin(t * 2.2) * 3;
+    c.translate(bx, by); c.scale(pop * fit, pop * fit);
+    // хвостик
+    var mx = (px - bx) / (pop * fit), my = (py - by) / (pop * fit), dl = Math.sqrt(mx * mx + my * my) || 1, ux = mx / dl, uy = my / dl;
+    var stop = SC * z * 62 / (pop * fit), tipx = mx - ux * stop, tipy = my - uy * stop, P = 2.8;
+    var te = 1 / Math.pow(Math.pow(Math.abs(ux) / a, P) + Math.pow(Math.abs(uy) / b, P), 1 / P);
+    var bcx = ux * te * 0.86, bcy = uy * te * 0.86, nx = -uy, ny = ux, hw = 42;
+    var tail = function () { c.beginPath(); c.moveTo(bcx + nx * hw, bcy + ny * hw); c.quadraticCurveTo((bcx + tipx) / 2 + nx * 8, (bcy + tipy) / 2 + ny * 8, tipx, tipy); c.quadraticCurveTo((bcx + tipx) / 2 - nx * 22, (bcy + tipy) / 2 - ny * 22, bcx - nx * hw, bcy - ny * hw); c.closePath(); };
+    var body = function () { c.beginPath(); for (var q = 0; q <= 72; q++) { var an = q / 72 * TAU, cs = Math.cos(an), sn = Math.sin(an); var x = a * Math.sign(cs) * Math.pow(Math.abs(cs), 2 / P), y = b * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / P); if (q) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); };
+    if (dl > 0 && dl * pop * fit > 90) {
+      c.lineWidth = 16; c.strokeStyle = "#000";
+      tail(); c.stroke(); body(); c.stroke();
+      c.fillStyle = "#fff"; tail(); c.fill(); body(); c.fill();
+    } else { c.lineWidth = 16; c.strokeStyle = "#000"; body(); c.stroke(); c.fillStyle = "#fff"; body(); c.fill(); }
+    // текст
+    var y = -textH / 2 + big * 0.82;
+    lines.forEach(function (ln, li) {
+      var x = -lw[li] / 2;
+      ln.forEach(function (o) {
+        c.font = "italic 900 " + o.size.toFixed(1) + "px " + COMIC_FONT;
+        if (o.w.key) { c.lineWidth = o.size * 0.11; c.strokeStyle = "#000"; c.strokeText(o.up, x, y); c.fillStyle = "#e5102b"; }
+        else c.fillStyle = "#111";
+        c.fillText(o.up, x, y);
+        x += o.wd + sp;
+      });
+      y += lineH;
+    });
+    c.restore();
+  }
   function drawSubs(c, t) {
+    if (subStyle === 2) return drawSubsBubble(c, t);
     if (subStyle === 1) return drawSubsComic(c, t);
     var ch = CIN.chunks;
     if (!subOn || !ch.length || t < 0) return;
@@ -2144,9 +2210,8 @@ body.clean .overlay.show { display: flex; }
   });
   $("zoomAmt").addEventListener("input", scheduleRebuild);
   $("styleBtn").addEventListener("click", function () {
-    subStyle = subStyle ? 0 : 1;
-    $("styleBtn").textContent = subStyle ? "Стиль субтитров: комикс" : "Стиль субтитров: классика";
-    $("styleBtn").classList.toggle("on", !!subStyle); $("styleBtn").setAttribute("aria-pressed", subStyle ? "true" : "false");
+    subStyle = (subStyle + 2) % 3;
+    $("styleBtn").textContent = "Стиль субтитров: " + ["классика", "рамка", "облачко"][subStyle];
   });
   $("flipBtn").addEventListener("click", function () {
     flip = !flip;
@@ -2262,6 +2327,7 @@ body.clean .overlay.show { display: flex; }
 
     var c = recDrive ? rg : g;
     var ta = audioT(now), cm = cameraAt(now, ta), z = cm.z;
+    curCam = cm;
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     if (flip) c.setTransform(-1, 0, 0, 1, W * SC, 0); else c.setTransform(1, 0, 0, 1, 0, 0);
     if (z > 1.001) {
