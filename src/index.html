@@ -841,7 +841,137 @@ body.clean .overlay.show { display: flex; }
     }
   };
 
-  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc];
+  /* ----- 6. Кладбище ----- */
+  function stone(c, x, base, w, h, kind, tilt, col, rim) {
+    c.save(); c.translate(x, base); c.rotate(tilt || 0);
+    c.fillStyle = col;
+    if (kind === 0) { c.beginPath(); c.moveTo(-w / 2, 0); c.lineTo(-w / 2, -h + w / 2); c.arc(0, -h + w / 2, w / 2, Math.PI, 0); c.lineTo(w / 2, 0); c.closePath(); c.fill(); c.strokeStyle = rim; c.lineWidth = 2; c.beginPath(); c.arc(0, -h + w / 2, w / 2 - 1, Math.PI * 1.05, Math.PI * 1.7); c.stroke(); }
+    else if (kind === 1) { c.fillRect(-w * 0.14, -h, w * 0.28, h); c.fillRect(-w / 2, -h * 0.72, w, w * 0.26); c.fillStyle = rim; c.fillRect(-w * 0.14, -h, 2, h); }
+    else { c.fillRect(-w / 2, -h, w, h); c.beginPath(); c.moveTo(-w / 2 - 3, -h); c.lineTo(0, -h - w * 0.28); c.lineTo(w / 2 + 3, -h); c.closePath(); c.fill(); c.fillStyle = rim; c.fillRect(-w / 2, -h, 2, h); }
+    E(c, 0, 4, w * 0.62, 5, "rgba(0,0,0,.35)");
+    c.restore();
+  }
+  var cemeteryLoc = {
+    name: "Кладбище",
+    bg: function (c) {
+      var rnd = rng(31);
+      R(c, 0, 0, W, 520, LG(c, 0, 0, 0, 520, [[0, "#04070f"], [0.55, "#0e1828"], [1, "#223348"]]));
+      for (var i = 0; i < 90; i++) E(c, rnd() * W, rnd() * 300, 0.8 + rnd() * 0.8, 0.8 + rnd() * 0.8, "rgba(255,255,255," + (0.2 + rnd() * 0.4).toFixed(2) + ")");
+      glow(c, 960, 150, 300, [120, 150, 210], 0.4, "screen");
+      E(c, 960, 150, 70, 70, "#dfe4ef"); E(c, 940, 136, 13, 13, "rgba(0,0,0,.07)"); E(c, 982, 172, 17, 17, "rgba(0,0,0,.07)"); E(c, 972, 124, 9, 9, "rgba(0,0,0,.06)");
+      PF(c, "M0 470 Q180 430 360 462 T720 455 T1100 440 T1280 458 V540 H0Z", "#0a111b");
+      for (var k = 0; k < 26; k++) stone(c, 40 + k * 50 + rnd() * 20, 470 + rnd() * 14, 16 + rnd() * 8, 26 + rnd() * 14, k % 3, (rnd() - 0.5) * 0.12, "#0a1119", "rgba(90,110,150,.25)");
+      // ограда с воротами
+      R(c, 0, 425, W, 5, "#05080d"); R(c, 0, 458, W, 4, "#05080d");
+      for (var x = 0; x < W; x += 22) { if (x > 740 && x < 910) continue; R(c, x, 405, 4, 70, "#05080d"); poly(c, [[x - 3, 405], [x + 2, 390], [x + 7, 405]], "#05080d"); }
+      R(c, 726, 380, 18, 100, "#05080d"); R(c, 906, 380, 18, 100, "#05080d"); E(c, 735, 376, 13, 13, "#05080d"); E(c, 915, 376, 13, 13, "#05080d");
+      PS(c, "M744 440 Q825 330 906 440", "#05080d", 6); PS(c, "M752 440 Q825 360 898 440", "#05080d", 3);
+      for (var q = 0; q < 6; q++) PS(c, "M" + (760 + q * 28) + " 478 V" + (400 + Math.abs(q - 2.5) * 12), "#05080d", 4);
+      // голое дерево
+      PF(c, "M1150 560 C1156 470 1148 380 1160 300 L1176 300 C1170 390 1182 470 1196 560Z", "#04070b");
+      PS(c, "M1166 340 Q1100 300 1040 230 M1166 380 Q1230 330 1270 250 M1160 310 Q1140 230 1100 170 M1170 300 Q1200 220 1240 160 M1060 250 Q1030 240 1000 255 M1260 270 Q1280 260 1290 280", "#04070b", 7);
+      PS(c, "M1100 170 Q1085 150 1070 150 M1240 160 Q1250 140 1262 138 M1040 232 Q1020 200 1010 205", "#04070b", 4);
+      // вороны на ветках
+      [[1070, 232], [1243, 162], [1272, 258]].forEach(function (p) { E(c, p[0], p[1] - 9, 11, 8, "#030508"); E(c, p[0] + 9, p[1] - 14, 5, 5, "#030508"); poly(c, [[p[0] + 13, p[1] - 14], [p[0] + 21, p[1] - 12], [p[0] + 13, p[1] - 11]], "#030508"); poly(c, [[p[0] - 8, p[1] - 4], [p[0] - 22, p[1] + 4], [p[0] - 6, p[1] - 1]], "#030508"); });
+      // земля
+      R(c, 0, 480, W, 240, LG(c, 0, 480, 0, 720, [[0, "#0e1812"], [1, "#050806"]]));
+      PF(c, "M0 540 Q300 515 620 540 T1280 535 V720 H0Z", "#0a120d");
+      for (var g2 = 0; g2 < 200; g2++) { var gx = rnd() * W, gy = 520 + rnd() * 190; PS(c, "M" + gx + " " + gy + " l" + ((rnd() - 0.5) * 8) + " -" + (6 + rnd() * 10), "rgba(22,40,28,.85)", 1.5); }
+      // могильные камни переднего плана
+      [[640, 600, 54, 90, 0, -0.04], [770, 585, 46, 84, 1, 0.03], [900, 610, 60, 96, 0, 0.05], [1030, 590, 50, 80, 2, -0.03], [1100, 640, 66, 108, 1, 0.02], [1230, 600, 52, 90, 0, -0.06], [560, 640, 50, 70, 2, 0.08]].forEach(function (p) { stone(c, p[0], p[1], p[2], p[3], p[4], p[5], "#232c38", "rgba(150,170,210,.45)"); });
+      // фонарь на столбе
+      R(c, 1210, 400, 7, 260, "#06090d"); R(c, 1196, 392, 35, 6, "#06090d"); poly(c, [[1200, 392], [1226, 392], [1222, 360], [1204, 360]], "#0a0d12"); poly(c, [[1198, 360], [1228, 360], [1213, 346]], "#06090d");
+      chair(c);
+    },
+    back: function (c, t) {
+      for (var i = 0; i < 4; i++) {
+        var x = ((t * 0.008 * (0.6 + i * 0.25) + i * 430) % 1800) - 260, y = 70 + i * 52;
+        c.save(); c.translate(x, y); c.scale(1, 0.14);
+        var gr = c.createRadialGradient(0, 0, 0, 0, 0, 240); gr.addColorStop(0, "rgba(120,140,180,.2)"); gr.addColorStop(1, "rgba(120,140,180,0)");
+        c.fillStyle = gr; c.fillRect(-240, -240, 480, 480); c.restore();
+      }
+      var f = 0.8 + 0.12 * Math.sin(t * 0.013) + 0.06 * Math.sin(t * 0.031 + 1);
+      glow(c, 1213, 376, 150, [255, 170, 70], f * 0.55);
+      E(c, 1213, 376, 7, 11, rgba([255, 214, 120], 0.6 + 0.3 * f));
+    },
+    front: function (c, t) {
+      for (var i = 0; i < 8; i++) {
+        var sp = 6 + (i % 3) * 4, x = ((t / 1000 * sp + i * 210) % (W + 640)) - 320, y = 560 + (i % 4) * 36 + Math.sin(t / 3400 + i) * 12;
+        var gr = c.createRadialGradient(x, y, 0, x, y, 280);
+        gr.addColorStop(0, "rgba(160,180,200,.15)"); gr.addColorStop(1, "rgba(160,180,200,0)");
+        c.save(); c.translate(x, y); c.scale(1, 0.24); c.translate(-x, -y); c.fillStyle = gr; c.fillRect(x - 280, y - 280, 560, 560); c.restore();
+      }
+      if (S.flash > 0.01) { c.fillStyle = "rgba(190,210,255," + (S.flash * 0.3).toFixed(3) + ")"; c.fillRect(0, 0, W, H); }
+    }
+  };
+
+  /* ----- 7. Заброшенная церковь ----- */
+  var CANDLES = [[800, 462], [920, 462], [690, 600], [1010, 590], [1150, 640], [560, 560]];
+  var churchLoc = {
+    name: "Церковь",
+    bg: function (c) {
+      var rnd = rng(63);
+      R(c, 0, 0, W, 540, LG(c, 0, 0, 0, 540, [[0, "#0a0b10"], [1, "#1a1c24"]]));
+      for (var y = 0, r = 0; y < 520; y += 46, r++) for (var x = (r % 2 ? -50 : 0); x < W; x += 100) { var v = Math.floor(rnd() * 12); R(c, x + 2, y + 2, 96, 42, "rgb(" + (26 + v) + "," + (27 + v) + "," + (34 + v) + ")", 2); }
+      for (var i = 0; i < 10; i++) R(c, rnd() * W, 0, 16 + rnd() * 30, 160 + rnd() * 380, LG(c, 0, 0, 0, 500, [[0, "rgba(0,0,0,.5)"], [1, "rgba(0,0,0,0)"]]));
+      // колонны
+      [[600, 70], [1120, 70]].forEach(function (p) { R(c, p[0], 0, p[1], 560, LG(c, p[0], 0, p[0] + p[1], 0, [[0, "#15171d"], [0.5, "#252832"], [1, "#101218"]])); R(c, p[0] - 8, 520, p[1] + 16, 40, "#11131a"); R(c, p[0] - 8, 0, p[1] + 16, 30, "#11131a"); });
+      // стрельчатое витражное окно
+      var wx = 860, wy0 = 50, ww = 210;
+      var arch = "M" + (wx - ww / 2) + " 400 V190 Q" + (wx - ww / 2) + " 80 " + wx + " " + wy0 + " Q" + (wx + ww / 2) + " 80 " + (wx + ww / 2) + " 190 V400Z";
+      PF(c, arch, "#06070b"); PS(c, arch, "#2a2d38", 10);
+      c.save(); c.clip(new Path2D(arch));
+      var cols = ["#1d3f7a", "#6b1d33", "#2a6b5a", "#7a5a1d", "#4a2a7a"];
+      for (var gy = 40; gy < 400; gy += 52) for (var gx = wx - ww / 2; gx < wx + ww / 2; gx += 52) { var cc = cols[Math.floor(rnd() * cols.length)]; R(c, gx + 2, gy + 2, 48, 48, cc); }
+      c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(wx - ww / 2, 40, ww, 380);
+      c.restore();
+      PS(c, "M" + wx + " 50 V400 M" + (wx - ww / 2) + " 190 H" + (wx + ww / 2) + " M" + (wx - ww / 2) + " 290 H" + (wx + ww / 2) + " M" + (wx - ww / 4) + " 90 V400 M" + (wx + ww / 4) + " 90 V400", "#05060a", 6);
+      // трещины в стекле
+      PS(c, "M" + (wx - 40) + " 150 L" + (wx - 10) + " 210 L" + (wx - 55) + " 260 M" + (wx + 30) + " 300 L" + (wx + 70) + " 340", "rgba(0,0,0,.7)", 2);
+      // пол
+      R(c, 0, 520, W, 200, LG(c, 0, 520, 0, 720, [[0, "#14151b"], [1, "#07080b"]]));
+      for (var f = 0; f < 11; f++) PS(c, "M" + (860 + (f - 5) * 38) + " 520 L" + (860 + (f - 5) * 200) + " 720", "rgba(0,0,0,.4)", 2);
+      for (var f2 = 0; f2 < 5; f2++) { var yy = 520 + f2 * f2 * 11 + f2 * 14; PS(c, "M0 " + yy + " H" + W, "rgba(0,0,0,.38)", 2); }
+      // дорожка-ковёр
+      PF(c, "M810 520 L910 520 L1110 720 L610 720Z", "#3a1118"); PF(c, "M815 520 L905 520 L1040 720 L680 720Z", "#4a1620");
+      PS(c, "M760 600 Q820 620 880 600", "rgba(0,0,0,.45)", 3);
+      // алтарь
+      R(c, 740, 400, 240, 76, "#23252d", 4); R(c, 730, 392, 260, 14, "#2c2f39", 3);
+      PF(c, "M752 406 H968 L960 470 L940 452 L920 474 L880 446 L850 476 L820 450 L790 472 L762 450Z", "#b9b5a6");
+      PF(c, "M752 406 H968 L960 440 L920 430 L880 438 L840 428 L800 440 L760 430Z", "rgba(0,0,0,.18)");
+      R(c, 772, 410, 10, 52, "#403a2c"); R(c, 934, 410, 10, 52, "#403a2c");
+      // скамьи справа
+      [[1000, 620, 340], [1050, 580, 270], [1090, 545, 210]].forEach(function (p) { R(c, p[0], p[1] - 60, p[2], 14, "#1d1410"); R(c, p[0], p[1] - 46, p[2], 46, "#140e0b"); R(c, p[0] + 10, p[1], 12, 36, "#0c0807"); R(c, p[0] + p[2] - 30, p[1], 12, 36, "#0c0807"); });
+      PF(c, "M0 600 Q40 560 20 520 L60 520 Q70 570 120 640Z", "rgba(0,0,0,.35)");
+      for (var d = 0; d < 40; d++) E(c, rnd() * W, 600 + rnd() * 110, 5 + rnd() * 10, 1.5, "rgba(60,62,70,.5)");
+      chair(c);
+    },
+    back: function (c, t) {
+      // лунный свет сквозь окно и цветные пятна на полу
+      c.save(); c.globalAlpha = 0.16; c.fillStyle = "#9fb4e0";
+      c.beginPath(); c.moveTo(760, 380); c.lineTo(960, 380); c.lineTo(1180, 720); c.lineTo(500, 720); c.closePath(); c.fill(); c.restore();
+      [["rgba(40,80,170,.22)", 760, 650, 70], ["rgba(150,30,60,.2)", 900, 620, 54], ["rgba(50,140,110,.18)", 830, 690, 44]].forEach(function (p) { c.save(); c.translate(p[1], p[2]); c.scale(1, 0.36); E(c, 0, 0, p[3], p[3], p[0]); c.restore(); });
+      for (var i = 0; i < 16; i++) {
+        var x = 700 + ((i * 53 + t * 0.006 * (1 + i % 3)) % 380), y = 300 + ((i * 67 + t * 0.011) % 380);
+        E(c, x, y, 1.4, 1.4, "rgba(200,215,255," + (0.15 + 0.12 * Math.sin(t / 700 + i)).toFixed(2) + ")");
+      }
+      // свечи
+      CANDLES.forEach(function (p, i) {
+        var f = 0.78 + 0.18 * Math.sin(t * 0.012 + i * 2) + 0.07 * Math.sin(t * 0.031 + i), sc = i < 2 ? 1.1 : i < 4 ? 0.9 : 0.75;
+        if (i >= 2) { R(c, p[0] - 4, p[1] + 2, 8, 30 * sc, "#cfc7b0"); }
+        else R(c, p[0] - 4, p[1] - 4, 8, 16, "#cfc7b0");
+        glow(c, p[0], p[1] - 10, 120 * sc, [255, 160, 60], f * 0.5);
+        flame(c, t, p[0], p[1] - 4, sc * 0.55, "#ffb23a", 0.8 + i * 0.07, i * 0.3, CAND);
+        flame(c, t, p[0], p[1] - 4, sc * 0.3, "#ffe9a0", 0.7 + i * 0.05, i * 0.2 + 0.1, CAND);
+      });
+    },
+    front: function (c, t) {
+      glow(c, 860, 420, 520, [255, 140, 60], 0.14);
+      if (S.flash > 0.01) { c.save(); c.globalAlpha = S.flash; c.fillStyle = "#cfe0ff"; c.beginPath(); c.moveTo(755, 400); c.lineTo(755, 190); c.quadraticCurveTo(755, 80, 860, 50); c.quadraticCurveTo(965, 80, 965, 190); c.lineTo(965, 400); c.closePath(); c.globalCompositeOperation = "screen"; c.fill(); c.restore(); }
+    }
+  };
+
+  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc];
   var cur = 0, fade = 0, fadeDir = 0, pending = -1;
 
   function buildBg(i) {
@@ -1195,6 +1325,16 @@ body.clean .overlay.show { display: flex; }
       o.connect(gn); gn.connect(dest); o.start(t0); o.stop(t0 + p[2] + 0.05);
     });
   }
+  // далёкий колокол: чистые обертоны с долгим затуханием
+  function bell(dest, t0, f, vol) {
+    [[1, 1, 5.5], [2.0, 0.5, 4.2], [2.4, 0.35, 3.2], [3.0, 0.22, 2.4], [4.2, 0.12, 1.5]].forEach(function (p) {
+      var o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f * p[0] * (1 + (Math.random() - 0.5) * 0.004);
+      var gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t0);
+      gn.gain.linearRampToValueAtTime(vol * p[1], t0 + 0.012);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t0 + p[2]);
+      o.connect(gn); gn.connect(dest); o.start(t0); o.stop(t0 + p[2] + 0.05);
+    });
+  }
   function rumble(dest, t0, dur, vol) {
     var n = ctx.createBufferSource(); n.buffer = BB; n.loop = true;
     var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(260, t0); f.frequency.linearRampToValueAtTime(90, t0 + dur);
@@ -1203,7 +1343,7 @@ body.clean .overlay.show { display: flex; }
     n.connect(f); f.connect(gn); gn.connect(dest); n.start(t0, Math.random() * 6); n.stop(t0 + dur + 0.1);
   }
   function thunder() {
-    if (!ctx || !amb.bus || [0, 1, 3, 5].indexOf(amb.idx) < 0) return;
+    if (!ctx || !amb.bus || [0, 1, 3, 5, 6, 7].indexOf(amb.idx) < 0) return;
     rumble(amb.bus, ctx.currentTime + 0.6 + Math.random() * 1.2, 3.4, 0.6);
   }
   function fireSound(s, k, clean) {
@@ -1220,8 +1360,8 @@ body.clean .overlay.show { display: flex; }
     });
   }
 
-  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6];
-  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25]; // выравнивание громкости между локациями
+  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95];
+  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1]; // выравнивание громкости между локациями
   var SCENES = [
     // 0. Комната у камина
     function (s) {
@@ -1317,6 +1457,28 @@ body.clean .overlay.show { display: flex; }
       var creak = function () { if (FLOORCREAK) playBuf(s.g, FLOORCREAK, now0(), 0.4, 1); };
       s.timers.push(setTimeout(creak, 2500));
       s.poll(10000, creak); // скрип пола раз в 10 секунд
+      return s;
+    },
+    // 6. Кладбище: ветер, сверчки, сова, далёкий колокол
+    function (s) {
+      s.wind(0.03, 420);
+      s.every(2500, 6500, function () { playBuf(s.g, pick(CRICKETS), now0(), rnd(0.02, 0.04), rnd(0.97, 1.03)); });
+      s.every(15000, 32000, function () { playBuf(s.g, OWL, now0(), 0.16, 1); });
+      s.every(22000, 48000, function () {
+        var t = now0(), n = 1 + Math.floor(Math.random() * 3), f = rnd(190, 240);
+        for (var i = 0; i < n; i++) bell(s.g, t + i * 3.6, f, 0.16);
+      });
+      return s;
+    },
+    // 7. Церковь: капли с эхом, тихие свечи, лёгкий сквозняк
+    function (s) {
+      fireSound(s, 0.2, true);
+      s.wind(0.014, 300);
+      s.every(2400, 6200, function () {
+        var t = now0(), f = rnd(1100, 1700);
+        tone(s.g, "sine", f, f * 0.55, t, 0.09, rnd(0.12, 0.2), 0.002);
+        tone(s.g, "sine", f * 1.5, f * 0.8, t + 0.002, 0.05, 0.05, 0.002);
+      });
       return s;
     }
   ];
