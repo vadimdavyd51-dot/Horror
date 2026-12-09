@@ -1822,6 +1822,21 @@ body.clean .overlay.show { display: flex; }
     var mdats = [], any = false;
     parts.forEach(function (P, pi) {
     use(P);
+    // В разных частях телефон может нумеровать дорожки по-разному (видео=1, звук=2 или наоборот): сопоставляем по типу дорожки.
+    var pmap = {}, ptrex = trex, pmoov = pi > 0 ? find(P.top, "moov") : null;
+    if (!pmoov) { order.forEach(function (k) { pmap[k] = k; }); }
+    else {
+      ptrex = {};
+      kids(pmoov.b, pmoov.e).forEach(function (b) {
+        if (b.t === "trak") {
+          var tk = kids(b.b, b.e), th = find(tk, "tkhd"), md = find(tk, "mdia"), hl = find(kids(md.b, md.e), "hdlr");
+          var rid = u32(th.b + (u8[th.b] === 1 ? 20 : 12)), vid = tag(hl.b + 8) === "vide";
+          order.forEach(function (k) { if (tracks[k].video === vid) pmap[rid] = k; });
+        } else if (b.t === "mvex") {
+          kids(b.b, b.e).forEach(function (x) { if (x.t === "trex") ptrex[u32(x.b + 4)] = { dur: u32(x.b + 12), size: u32(x.b + 16), flags: u32(x.b + 20) }; });
+        }
+      });
+    }
     P.top.forEach(function (b) {
       if (b.t === "mdat") { mdats.push({ s: b.b, l: b.e - b.b, n: 0, src: pi }); }
     });
@@ -1829,9 +1844,9 @@ body.clean .overlay.show { display: flex; }
       if (b.t !== "moof") return;
       kids(b.b, b.e).forEach(function (traf) {
         if (traf.t !== "traf") return;
-        var tf = kids(traf.b, traf.e), tfhd = find(tf, "tfhd"), tid = u32(tfhd.b + 4), fl = u8[tfhd.b + 1] * 65536 + u8[tfhd.b + 2] * 256 + u8[tfhd.b + 3];
-        var tr = tracks[tid]; if (!tr) return;
-        var p = tfhd.b + 8, base = b.oo !== undefined ? b.oo : b.o, dd = trex[tid] || { dur: 0, size: 0, flags: 0 };
+        var tf = kids(traf.b, traf.e), tfhd = find(tf, "tfhd"), rawTid = u32(tfhd.b + 4), tid = pmap[rawTid], fl = u8[tfhd.b + 1] * 65536 + u8[tfhd.b + 2] * 256 + u8[tfhd.b + 3];
+        var tr = tracks[tid]; if (!tr || tid === undefined) return;
+        var p = tfhd.b + 8, base = b.oo !== undefined ? b.oo : b.o, dd = ptrex[rawTid] || { dur: 0, size: 0, flags: 0 };
         if (fl & 1) { base = u64(p); p += 8; }
         if (fl & 2) p += 4;
         var dDur = dd.dur, dSize = dd.size, dFl = dd.flags;
