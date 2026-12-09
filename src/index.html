@@ -1524,7 +1524,7 @@ body.clean .overlay.show { display: flex; }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") exitClean(); });
 
   /* ===================== запись ролика ===================== */
-  var recState = "idle", rec = null, chunks = [], recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
+  var recState = "idle", rec = null, chunks = [], recParts = [], recStream = null, recOpts = null, recSplitting = false, recSplitTimes = [], recPartNo = 1, recSplitTick = null, recSplitDone = 0, recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
   function pickMime() {
     var list = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
     for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
@@ -1546,6 +1546,40 @@ body.clean .overlay.show { display: flex; }
       else { clearInterval(iv); beginRec(); }
     }, 1000);
   });
+  /* Длинная озвучка пишется частями (примерно по 11 минут), в паузах голоса; при готовности части склеиваются в один файл. */
+  var SPLIT = { over: 780, part: 660 };
+  function planSplits() {
+    recSplitTimes = [];
+    if (!(/mp4/.test(recMime) && hasFile && !micStream && audio.duration && isFinite(audio.duration) && audio.duration > SPLIT.over)) return;
+    var dur = audio.duration, n = Math.ceil(dur / SPLIT.part), pz = (CIN.A && !CIN.A.fake && CIN.A.pauses) || [];
+    for (var k = 1; k < n; k++) {
+      var tg = dur * k / n, best = tg, bl = 0, win = Math.min(25, dur / n / 4);
+      pz.forEach(function (q) { var mid = (q.t0 + q.t1) / 2; if (Math.abs(mid - tg) <= win && q.len >= 0.6 && mid > (recSplitTimes.length ? recSplitTimes[recSplitTimes.length - 1] : 0) + win && q.len > bl) { bl = q.len; best = mid; } });
+      recSplitTimes.push(best);
+    }
+  }
+  function newRecorder() {
+    var r = new MediaRecorder(recStream, recOpts), my = [];
+    r.ondataavailable = function (e) { if (e.data && e.data.size) my.push(e.data); };
+    r.onstop = function () {
+      if (my.length) recParts.push(new Blob(my, { type: r.mimeType || recMime || "video/mp4" }));
+      my = [];
+      if (recSplitting) {
+        recSplitting = false;
+        try { rec = newRecorder(); rec.start(1000); recPartNo++; }
+        catch (err) { finishRec(); }
+      } else finishRec();
+    };
+    return r;
+  }
+  function checkSplit() {
+    if (recState !== "rec" || recSplitting || recSplitDone >= recSplitTimes.length) return;
+    if (audio.currentTime >= recSplitTimes[recSplitDone]) {
+      recSplitDone++;
+      recSplitting = true;
+      try { rec.stop(); } catch (e) { recSplitting = false; }
+    }
+  }
   function beginRec() {
     try {
       recDrive = true; last = 0; step(performance.now());
@@ -1554,39 +1588,43 @@ body.clean .overlay.show { display: flex; }
       var tracks = vs.getVideoTracks();
       if (recDest) tracks = tracks.concat(recDest.stream.getAudioTracks());
       recMime = pickMime();
-      var longRec = hasFile && !micStream && audio.duration > 600;
-      var opts = { videoBitsPerSecond: longRec ? 4500000 : 8000000, audioBitsPerSecond: 192000 };
-      if (recMime) opts.mimeType = recMime;
-      rec = new MediaRecorder(new MediaStream(tracks), opts);
+      recOpts = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 };
+      if (recMime) recOpts.mimeType = recMime;
+      recStream = new MediaStream(tracks);
+      recParts = []; recSplitting = false; recPartNo = 1; recSplitDone = 0; planSplits();
+      rec = newRecorder();
     } catch (e) { recDrive = false; if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
-    chunks = [];
-    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = finishRec;
     rec.start(1000);
+    clearInterval(recSplitTick); recSplitTick = setInterval(checkSplit, 100);
     recState = "rec"; recStart = performance.now();
     $("rec").textContent = "Остановить запись"; $("rec").classList.add("on");
     if (hasFile && !micStream) {
       audio.currentTime = 0; outGain.gain.value = 1;
       audio.play().then(function () { mode = "file"; }).catch(function () { setStatus("Не получилось запустить звук для записи."); });
     }
-    recTick = setInterval(function () { setStatus("Идёт запись: " + fmt((performance.now() - recStart) / 1000) + ". Запись остановится сама, когда закончится озвучка."); }, 500);
+    recTick = setInterval(function () { setStatus("Идёт запись: " + fmt((performance.now() - recStart) / 1000) + (recSplitTimes.length ? " (часть " + recPartNo + " из " + (recSplitTimes.length + 1) + ")" : "") + ". Запись остановится сама, когда закончится озвучка."); }, 500);
   }
   function stopRec() {
     if (recState !== "rec") return;
-    clearInterval(recTick);
+    clearInterval(recTick); clearInterval(recSplitTick); recSplitting = false;
     try { rec.stop(); } catch (e) { recReset(); }
     if (!audio.paused) audio.pause();
   }
   function finishRec() {
-    recDrive = false; if (ticker) { ticker.stop(); ticker = null; }
+    clearInterval(recSplitTick); recDrive = false; if (ticker) { ticker.stop(); ticker = null; }
     recReset();
     var type = (rec && rec.mimeType) || recMime || "video/webm";
-    var blob = new Blob(chunks, { type: type });
-    if (!blob.size) { setStatus("Запись получилась пустой. Попробуйте ещё раз."); return; }
+    var blobs = recParts.filter(function (b) { return b.size; });
+    if (!blobs.length) { setStatus("Запись получилась пустой. Попробуйте ещё раз."); return; }
     if (/mp4/.test(type)) {
-      setStatus("Дорабатываю файл: записываю длительность…");
-      fixMp4Blob(blob).then(function (out) { showRec(out || blob, type); }).catch(function () { showRec(blob, type); });
-    } else showRec(blob, type);
+      setStatus(blobs.length > 1 ? "Склеиваю " + blobs.length + " части в один ролик…" : "Дорабатываю файл: записываю длительность…");
+      fixMp4Blobs(blobs).then(function (out) {
+        if (out) showRec(out, type);
+        else if (blobs.length === 1) showRec(blobs[0], type);
+        else { showRec(blobs[0], type); setStatus("Не удалось склеить части. Показана только первая часть."); }
+      }).catch(function () { showRec(blobs[0], type); if (blobs.length > 1) setStatus("Не удалось склеить части. Показана только первая часть."); });
+    } else if (blobs.length === 1) showRec(blobs[0], type);
+    else { showRec(blobs[0], type); setStatus("Формат не позволяет склеить части. Показана только первая."); }
   }
   function showRec(blob, type) {
     recBlob = blob; recExt = /mp4/.test(type) ? "mp4" : "webm";
@@ -1673,8 +1711,10 @@ body.clean .overlay.show { display: flex; }
   });
 
   /* Превращает фрагментированный MP4 из MediaRecorder в обычный (с полной длительностью в moov). */
-  function fixMp4(src, meta) {
-    var u8 = new Uint8Array(src), dv = new DataView(src), sparse = !!meta;
+  function fixMp4(parts) {
+    var u8, dv, sparse = true;
+    function use(P) { u8 = new Uint8Array(P.buf); dv = new DataView(P.buf); }
+    use(parts[0]);
     function u32(o) { return dv.getUint32(o); }
     function u64(o) { return dv.getUint32(o) * 4294967296 + dv.getUint32(o + 4); }
     function tag(o) { return String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]); }
@@ -1690,7 +1730,7 @@ body.clean .overlay.show { display: flex; }
       return r;
     }
     function find(list, t) { for (var i = 0; i < list.length; i++) if (list[i].t === t) return list[i]; return null; }
-    var top = sparse ? meta.top : kids(0, u8.length), ftyp = find(top, "ftyp"), moov = find(top, "moov");
+    var top = parts[0].top, ftyp = find(top, "ftyp"), moov = find(top, "moov");
     if (!moov) return null;
     var mk = kids(moov.b, moov.e), tracks = {}, order = [], trex = {};
     var mvhd = find(mk, "mvhd");
@@ -1708,12 +1748,13 @@ body.clean .overlay.show { display: flex; }
         kids(b.b, b.e).forEach(function (x) { if (x.t === "trex") trex[u32(x.b + 4)] = { dur: u32(x.b + 12), size: u32(x.b + 16), flags: u32(x.b + 20) }; });
       }
     });
-    var mdats = [], pos = 0;
-    top.forEach(function (b) {
-      if (b.t === "mdat") { mdats.push({ s: b.b, l: b.e - b.b, n: 0 }); }
+    var mdats = [], any = false;
+    parts.forEach(function (P, pi) {
+    use(P);
+    P.top.forEach(function (b) {
+      if (b.t === "mdat") { mdats.push({ s: b.b, l: b.e - b.b, n: 0, src: pi }); }
     });
-    var mi = 0, any = false;
-    top.forEach(function (b) {
+    P.top.forEach(function (b) {
       if (b.t !== "moof") return;
       kids(b.b, b.e).forEach(function (traf) {
         if (traf.t !== "traf") return;
@@ -1734,7 +1775,7 @@ body.clean .overlay.show { display: flex; }
           var ver = u8[run.b], rf = u8[run.b + 1] * 65536 + u8[run.b + 2] * 256 + u8[run.b + 3], n = u32(run.b + 4), q = run.b + 8, off;
           if (rf & 1) { off = base + dv.getInt32(q); q += 4; } else off = cur === null ? traf.o - b.o + (b.oo !== undefined ? b.oo : b.o) : cur;
           var first = null; if (rf & 4) { first = u32(q); q += 4; }
-          var chunk = { off: off, n: n, size: 0 };
+          var chunk = { off: off, n: n, size: 0, src: pi };
           for (var i = 0; i < n; i++) {
             var d = dDur, sz = dSize, f = dFl, c = 0;
             if (rf & 0x100) { d = u32(q); q += 4; }
@@ -1750,6 +1791,8 @@ body.clean .overlay.show { display: flex; }
         });
       });
     });
+    });
+    use(parts[0]);
     if (!any) return null;
     // Точные длительности аудиопакетов (Chrome пишет их с неровным округлением и звук «уезжает»)
     order.forEach(function (id) {
@@ -1773,8 +1816,8 @@ body.clean .overlay.show { display: flex; }
     });
     // карта «исходное смещение -> новое смещение в mdat»
     var acc = 0; mdats.forEach(function (m) { m.n = acc; acc += m.l; });
-    function remap(o) {
-      for (var i = 0; i < mdats.length; i++) { var m = mdats[i]; if (o >= m.s && o < m.s + m.l) return m.n + (o - m.s); }
+    function remap(o, src) {
+      for (var i = 0; i < mdats.length; i++) { var m = mdats[i]; if (m.src === src && o >= m.s && o < m.s + m.l) return m.n + (o - m.s); }
       throw new Error("bad offset");
     }
     function box(t, parts) {
@@ -1814,7 +1857,7 @@ body.clean .overlay.show { display: flex; }
         var stsz = full("stsz", 0, 0, w);
         // stsc + stco
         var sc = [], lastN = -1, co = [];
-        t.chunks.forEach(function (c, ci) { if (c.n !== lastN) { sc.push([ci + 1, c.n, 1]); lastN = c.n; } co.push(base + remap(c.off)); });
+        t.chunks.forEach(function (c, ci) { if (c.n !== lastN) { sc.push([ci + 1, c.n, 1]); lastN = c.n; } co.push(base + remap(c.off, c.src)); });
         w = [sc.length]; sc.forEach(function (r) { w.push(r[0], r[1], r[2]); });
         var stsc = full("stsc", 0, 0, w);
         var stco = full("stco", 0, 0, [co.length].concat(co));
@@ -1848,24 +1891,16 @@ body.clean .overlay.show { display: flex; }
     var newMoov = buildMoov(ftypBytes.length + moovSize + mdatHdr);
     var total = ftypBytes.length + newMoov.length + mdatHdr + acc;
     if (total >= 4294967296) return null;
-    if (sparse) {
-      var head = new Uint8Array(ftypBytes.length + newMoov.length + mdatHdr);
-      head.set(ftypBytes, 0); head.set(newMoov, ftypBytes.length);
-      var hp = ftypBytes.length + newMoov.length;
-      new DataView(head.buffer).setUint32(hp, acc + mdatHdr); head.set([109, 100, 97, 116], hp + 4);
-      return { head: head, mdats: mdats };
-    }
-    var out = new Uint8Array(total), p = 0;
-    out.set(ftypBytes, p); p += ftypBytes.length;
-    out.set(newMoov, p); p += newMoov.length;
-    new DataView(out.buffer).setUint32(p, acc + mdatHdr); out.set([109, 100, 97, 116], p + 4); p += 8;
-    mdats.forEach(function (m) { out.set(u8.subarray(m.s, m.s + m.l), p); p += m.l; });
-    return out;
+    var head = new Uint8Array(ftypBytes.length + newMoov.length + mdatHdr);
+    head.set(ftypBytes, 0); head.set(newMoov, ftypBytes.length);
+    var hp = ftypBytes.length + newMoov.length;
+    new DataView(head.buffer).setUint32(hp, acc + mdatHdr); head.set([109, 100, 97, 116], hp + 4);
+    return { head: head, mdats: mdats };
   }
 
   /* Потоковая версия: читает из Blob только заголовки (moof/moov), видео и звук не копирует в память,
-     поэтому работает и с роликами на 1 ГБ и больше. */
-  function fixMp4Blob(blob) {
+     поэтому работает и с роликами на 1 ГБ и больше. Принимает несколько записанных частей и склеивает их в один MP4. */
+  function scanMp4(blob) {
     var size = blob.size, pos = 0, parts = [], cpos = 0, top = [];
     function rd(a, n) { return blob.slice(a, Math.min(size, a + n)).arrayBuffer(); }
     function next() {
@@ -1885,10 +1920,20 @@ body.clean .overlay.show { display: flex; }
       while (top.length && top[top.length - 1].t === "moof") { var lb = top.pop(); cpos -= lb.e - lb.o; parts.pop(); }
       var buf = new Uint8Array(cpos), q = 0;
       parts.forEach(function (bb) { buf.set(new Uint8Array(bb), q); q += bb.byteLength; });
-      var r = fixMp4(buf.buffer, { top: top });
+      return { buf: buf.buffer, top: top };
+    });
+  }
+  function fixMp4Blobs(blobs) {
+    var infos = [], i = 0;
+    function one() {
+      if (i >= blobs.length) return Promise.resolve();
+      return scanMp4(blobs[i]).then(function (inf) { infos.push(inf); i++; return one(); });
+    }
+    return one().then(function () {
+      var r = fixMp4(infos);
       if (!r) return null;
       var arr = [r.head];
-      r.mdats.forEach(function (m) { arr.push(blob.slice(m.s, m.s + m.l)); });
+      r.mdats.forEach(function (m) { arr.push(blobs[m.src].slice(m.s, m.s + m.l)); });
       return new Blob(arr, { type: "video/mp4" });
     });
   }
@@ -2771,7 +2816,7 @@ body.clean .overlay.show { display: flex; }
     if (recDrive) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(rc, 0, 0); }
   }
   requestAnimationFrame(frame);
-  window.__rk = { CIN: CIN, audio: audio, rebuild: rebuildCin, step: step, fire: fireMark, EV: function () { return EV; } };
+  window.__rk = { CIN: CIN, audio: audio, rebuild: rebuildCin, step: step, fire: fireMark, SPLIT: SPLIT, EV: function () { return EV; } };
 
   function lightning() {
     var n = 0;
