@@ -94,6 +94,8 @@ h1 {
 .chip[aria-pressed="true"] { background-color: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 #marksBox[hidden] { display: none; }
 #marksBox .row { margin: 4px 0; align-items: center; }
+#repBox { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; background: #120d0b; color: #e8dccd; border: 1px solid #3a2a22; border-radius: 8px; padding: 8px; margin-top: 6px; }
+#repBox[hidden] { display: none; }
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .grow { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .grow input[type=range] { flex: 1; min-width: 0; }
@@ -212,6 +214,11 @@ body.clean .overlay.show { display: flex; }
       <button class="btn" id="closeRec" type="button">Закрыть</button>
       <span class="status" id="recInfo"></span>
     </div>
+    <div class="row">
+      <button class="btn" id="repBtn" type="button">Отчёт о записи</button>
+      <button class="btn" id="repCopy" type="button" hidden>Копировать отчёт</button>
+    </div>
+    <textarea id="repBox" readonly hidden rows="12"></textarea>
   </section>
 </div>
 
@@ -1524,7 +1531,7 @@ body.clean .overlay.show { display: flex; }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") exitClean(); });
 
   /* ===================== запись ролика ===================== */
-  var recState = "idle", rec = null, chunks = [], recParts = [], recStream = null, recOpts = null, recSplitting = false, recSplitTimes = [], recPartNo = 1, recSplitTick = null, recSplitDone = 0, recNote = "", recWall = 0, recPausedFor = 0, wl = null, recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
+  var recState = "idle", rec = null, chunks = [], recParts = [], recStream = null, recOpts = null, recSplitting = false, recSplitTimes = [], recPartNo = 1, recSplitTick = null, recSplitDone = 0, recLog = [], recLogAt = 0, recNote = "", recWall = 0, recPausedFor = 0, wl = null, recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
   function pickMime() {
     var list = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
     for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
@@ -1606,7 +1613,7 @@ body.clean .overlay.show { display: flex; }
       rec = newRecorder();
     } catch (e) { recDrive = false; if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
     rec.start(1000);
-    recNote = ""; recPausedFor = 0; wakeOn();
+    recNote = ""; recPausedFor = 0; recLog = []; recLogAt = 0; wakeOn();
     clearInterval(recSplitTick); recSplitTick = setInterval(checkSplit, 100);
     recState = "rec"; recStart = performance.now();
     $("rec").textContent = "Остановить запись"; $("rec").classList.add("on");
@@ -1615,6 +1622,8 @@ body.clean .overlay.show { display: flex; }
       audio.play().then(function () { mode = "file"; }).catch(function () { setStatus("Не получилось запустить звук для записи."); });
     }
     recTick = setInterval(function () {
+      var wl_ = (performance.now() - recStart) / 1000;
+      if (wl_ >= recLogAt) { recLogAt += 10; recLog.push(Math.round(wl_) + "→" + audio.currentTime.toFixed(1) + (audio.paused ? "П" : "") + (document.visibilityState === "visible" ? "" : "С") + (recPartNo > 1 ? "/ч" + recPartNo : "")); }
       if (hasFile && !micStream && recState === "rec") {
         if (audio.paused && !audio.ended) { recPausedFor += 500; if (recPausedFor >= 4000) { recNote = "Озвучка остановилась (приложение свернули или экран погас), запись завершена."; stopRec(); return; } } else recPausedFor = 0;
         if (audio.duration && isFinite(audio.duration) && (performance.now() - recStart) / 1000 > audio.duration + 25) { recNote = "Озвучка закончилась, но запись не остановилась сама, поэтому я её завершил."; stopRec(); return; }
@@ -1643,7 +1652,49 @@ body.clean .overlay.show { display: flex; }
     } else if (blobs.length === 1) showRec(blobs[0], type);
     else { showRec(blobs[0], type); setStatus("Формат не позволяет склеить части. Показана только первая."); }
   }
+  /* Отчёт о записи: длительности дорожек в готовом файле и ход записи. Нужен, чтобы понять, что произошло, если файл не открывается. */
+  function mp4Summary(blob) {
+    return blob.slice(0, Math.min(blob.size, 8 * 1048576)).arrayBuffer().then(function (ab) {
+      var u8 = new Uint8Array(ab), dv = new DataView(ab);
+      function box(o) { return { sz: dv.getUint32(o), t: String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]), o: o }; }
+      function kids(b) { var r = [], q = b.o + 8, e = Math.min(b.o + b.sz, u8.length); while (q + 8 <= e) { var c = box(q); if (c.sz < 8) break; r.push(c); q += c.sz; } return r; }
+      function fnd(b, t) { var k = kids(b); for (var i = 0; i < k.length; i++) if (k[i].t === t) return k[i]; return null; }
+      function hd(b) { var v = u8[b.o + 8]; return v === 1 ? { ts: dv.getUint32(b.o + 28), d: dv.getUint32(b.o + 32) * 4294967296 + dv.getUint32(b.o + 36) } : { ts: dv.getUint32(b.o + 20), d: dv.getUint32(b.o + 24) }; }
+      var o = 0, moov = null, tops = [];
+      while (o + 8 <= u8.length) { var b = box(o); tops.push(b.t); if (b.t === "moov") { moov = b; break; } if (b.sz < 8) break; o += b.sz; }
+      if (!moov) return "структура файла: " + tops.join(", ") + " (moov в начале не найден, файл не склеен)";
+      var out = [], mv = hd(fnd(moov, "mvhd"));
+      out.push("длительность файла: " + (mv.d / mv.ts).toFixed(1) + " с");
+      kids(moov).forEach(function (tr) {
+        if (tr.t !== "trak") return;
+        var mdia = fnd(tr, "mdia"), mh = hd(fnd(mdia, "mdhd")), h = fnd(mdia, "hdlr"), type = String.fromCharCode(u8[h.o + 16], u8[h.o + 17], u8[h.o + 18], u8[h.o + 19]);
+        var stbl = fnd(fnd(mdia, "minf"), "stbl"), stts = fnd(stbl, "stts"), n = 0, dur = 0;
+        var ec = dv.getUint32(stts.o + 12);
+        for (var i = 0; i < ec && stts.o + 16 + i * 8 + 8 <= u8.length; i++) { var c = dv.getUint32(stts.o + 16 + i * 8), d = dv.getUint32(stts.o + 20 + i * 8); n += c; dur += c * d; }
+        var sec = dur / mh.ts;
+        out.push((type === "vide" ? "видео" : type === "soun" ? "звук" : type) + ": " + n + " отсчётов, " + sec.toFixed(1) + " с" + (type === "vide" && sec ? ", " + (n / sec).toFixed(1) + " к/с" : "") + ", шкала времени " + mh.ts);
+      });
+      return out.join("\n");
+    }).catch(function (e) { return "разбор файла не удался: " + e.message; });
+  }
+  function buildReport(blob, type) {
+    var head = ["Отчёт о записи (сборка 09.12, части, экран, страж)",
+      "запись шла: " + (recWall ? recWall.toFixed(1) + " с" : "не известно") + ", озвучка: " + (hasFile && audio.duration && isFinite(audio.duration) ? audio.duration.toFixed(1) + " с" : "нет файла") + (micStream ? " (микрофон)" : ""),
+      "частей записано: " + recParts.length + (recParts.length ? " (" + recParts.map(function (b) { return (b.size / 1048576).toFixed(0) + " МБ"; }).join(", ") + ")" : ""),
+      "тип: " + type + ", итог: " + (blob.size / 1048576).toFixed(1) + " МБ"];
+    return mp4Summary(blob).then(function (sm) {
+      return head.join("\n") + "\n" + sm + "\nход записи (сек записи→сек озвучки; П=пауза, С=свёрнуто):\n" + recLog.join("  ");
+    });
+  }
+  $("repBtn").addEventListener("click", function () {
+    var bx = $("repBox"), cp = $("repCopy"); bx.hidden = !bx.hidden; cp.hidden = bx.hidden;
+  });
+  $("repCopy").addEventListener("click", function () {
+    var bx = $("repBox"); bx.focus(); bx.select();
+    try { navigator.clipboard.writeText(bx.value).then(function () { setStatus("Отчёт скопирован."); }, function () { document.execCommand("copy"); setStatus("Отчёт выделен: скопируйте его."); }); } catch (e) { try { document.execCommand("copy"); } catch (e2) {} setStatus("Отчёт выделен: скопируйте его."); }
+  });
   function showRec(blob, type) {
+    $("repBox").value = "Собираю отчёт…"; buildReport(blob, type).then(function (t) { $("repBox").value = t; });
     recBlob = blob; recExt = /mp4/.test(type) ? "mp4" : "webm";
     if (recUrl) URL.revokeObjectURL(recUrl);
     recUrl = URL.createObjectURL(blob);
