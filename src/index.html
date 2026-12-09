@@ -1524,7 +1524,7 @@ body.clean .overlay.show { display: flex; }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") exitClean(); });
 
   /* ===================== запись ролика ===================== */
-  var recState = "idle", rec = null, chunks = [], recParts = [], recStream = null, recOpts = null, recSplitting = false, recSplitTimes = [], recPartNo = 1, recSplitTick = null, recSplitDone = 0, recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
+  var recState = "idle", rec = null, chunks = [], recParts = [], recStream = null, recOpts = null, recSplitting = false, recSplitTimes = [], recPartNo = 1, recSplitTick = null, recSplitDone = 0, recNote = "", recWall = 0, recPausedFor = 0, wl = null, recStart = 0, recTick = null, recBlob = null, recUrl = null, recExt = "webm", recMime = "";
   function pickMime() {
     var list = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
     for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
@@ -1545,6 +1545,17 @@ body.clean .overlay.show { display: flex; }
       if (n > 0) $("rec").textContent = "Старт через " + n;
       else { clearInterval(iv); beginRec(); }
     }, 1000);
+  });
+  // Экран не должен гаснуть во время записи, иначе Android усыпляет приложение и запись портится.
+  function wakeOn() {
+    try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request("screen").then(function (l) { wl = l; }, function () {}); } catch (e) {}
+  }
+  function wakeOff() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
+  document.addEventListener("visibilitychange", function () {
+    if (recState === "rec") {
+      if (document.visibilityState === "visible") wakeOn();
+      else recNote = "Приложение сворачивалось во время записи, на этом месте ролик мог испортиться. Не сворачивайте приложение и не блокируйте экран.";
+    }
   });
   /* Длинная озвучка пишется частями (примерно по 11 минут), в паузах голоса; при готовности части склеиваются в один файл. */
   var SPLIT = { over: 780, part: 660 };
@@ -1595,6 +1606,7 @@ body.clean .overlay.show { display: flex; }
       rec = newRecorder();
     } catch (e) { recDrive = false; if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
     rec.start(1000);
+    recNote = ""; recPausedFor = 0; wakeOn();
     clearInterval(recSplitTick); recSplitTick = setInterval(checkSplit, 100);
     recState = "rec"; recStart = performance.now();
     $("rec").textContent = "Остановить запись"; $("rec").classList.add("on");
@@ -1602,16 +1614,21 @@ body.clean .overlay.show { display: flex; }
       audio.currentTime = 0; outGain.gain.value = 1;
       audio.play().then(function () { mode = "file"; }).catch(function () { setStatus("Не получилось запустить звук для записи."); });
     }
-    recTick = setInterval(function () { setStatus("Идёт запись: " + fmt((performance.now() - recStart) / 1000) + (recSplitTimes.length ? " (часть " + recPartNo + " из " + (recSplitTimes.length + 1) + ")" : "") + ". Запись остановится сама, когда закончится озвучка."); }, 500);
+    recTick = setInterval(function () {
+      if (hasFile && !micStream && recState === "rec") {
+        if (audio.paused && !audio.ended) { recPausedFor += 500; if (recPausedFor >= 4000) { recNote = "Озвучка остановилась (приложение свернули или экран погас), запись завершена."; stopRec(); return; } } else recPausedFor = 0;
+        if (audio.duration && isFinite(audio.duration) && (performance.now() - recStart) / 1000 > audio.duration + 25) { recNote = "Озвучка закончилась, но запись не остановилась сама, поэтому я её завершил."; stopRec(); return; }
+      }
+      setStatus("Идёт запись: " + fmt((performance.now() - recStart) / 1000) + (recSplitTimes.length ? " (часть " + recPartNo + " из " + (recSplitTimes.length + 1) + ")" : "") + ". Запись остановится сама, когда закончится озвучка."); }, 500);
   }
   function stopRec() {
     if (recState !== "rec") return;
-    clearInterval(recTick); clearInterval(recSplitTick); recSplitting = false;
+    clearInterval(recTick); clearInterval(recSplitTick); recSplitting = false; recWall = (performance.now() - recStart) / 1000;
     try { rec.stop(); } catch (e) { recReset(); }
     if (!audio.paused) audio.pause();
   }
   function finishRec() {
-    clearInterval(recSplitTick); recDrive = false; if (ticker) { ticker.stop(); ticker = null; }
+    clearInterval(recSplitTick); wakeOff(); recDrive = false; if (ticker) { ticker.stop(); ticker = null; }
     recReset();
     var type = (rec && rec.mimeType) || recMime || "video/webm";
     var blobs = recParts.filter(function (b) { return b.size; });
@@ -1633,7 +1650,10 @@ body.clean .overlay.show { display: flex; }
     $("preview").src = recUrl;
     $("result").hidden = false;
     $("recInfo").textContent = (blob.size / 1048576).toFixed(1) + " МБ, " + recExt + ", 1920×1080";
-    setStatus("Ролик записан. Проверьте превью и сохраните.");
+    var note = recNote; recNote = "";
+    if (!note && hasFile && !micStream && audio.duration && isFinite(audio.duration) && recWall && Math.abs(recWall - audio.duration) > 20)
+      note = "Внимание: запись шла " + fmt(recWall) + ", а озвучка " + fmt(audio.duration) + ". Возможно, запись прерывалась.";
+    setStatus((note ? note + " " : "") + "Ролик записан. Проверьте превью и сохраните.");
     try { $("result").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
   }
   $("closeRec").addEventListener("click", function () { $("result").hidden = true; $("preview").removeAttribute("src"); });
