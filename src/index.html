@@ -1554,7 +1554,8 @@ body.clean .overlay.show { display: flex; }
       var tracks = vs.getVideoTracks();
       if (recDest) tracks = tracks.concat(recDest.stream.getAudioTracks());
       recMime = pickMime();
-      var opts = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 };
+      var longRec = hasFile && !micStream && audio.duration > 600;
+      var opts = { videoBitsPerSecond: longRec ? 4500000 : 8000000, audioBitsPerSecond: 192000 };
       if (recMime) opts.mimeType = recMime;
       rec = new MediaRecorder(new MediaStream(tracks), opts);
     } catch (e) { recDrive = false; if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
@@ -1584,10 +1585,7 @@ body.clean .overlay.show { display: flex; }
     if (!blob.size) { setStatus("Запись получилась пустой. Попробуйте ещё раз."); return; }
     if (/mp4/.test(type)) {
       setStatus("Дорабатываю файл: записываю длительность…");
-      blob.arrayBuffer().then(function (ab) {
-        var out = null; try { out = fixMp4(ab); } catch (e) { out = null; }
-        showRec(out ? new Blob([out], { type: "video/mp4" }) : blob, type);
-      }).catch(function () { showRec(blob, type); });
+      fixMp4Blob(blob).then(function (out) { showRec(out || blob, type); }).catch(function () { showRec(blob, type); });
     } else showRec(blob, type);
   }
   function showRec(blob, type) {
@@ -1607,9 +1605,14 @@ body.clean .overlay.show { display: flex; }
   function toB64(buf) { var s = "", u = new Uint8Array(buf); for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
   function errText(e) { return e && (e.message || e.errorMessage) ? String(e.message || e.errorMessage) : String(e || ""); }
   function writeChunks(FS, blob, name, dir) {
-    var CH = 1024 * 1024, pos = 0, uri = "";
+    var CH = 4 * 1024 * 1024, pos = 0, uri = "";
     function next() {
-      if (pos >= blob.size) return Promise.resolve(uri);
+      if (pos >= blob.size) {
+        return FS.stat({ path: name, directory: dir }).then(function (st) {
+          if (st && st.size && st.size !== blob.size) throw new Error("записано " + st.size + " из " + blob.size + " байт, не хватило места?");
+          return uri;
+        }, function () { return uri; });
+      }
       var part = blob.slice(pos, pos + CH), first = pos === 0; pos += CH;
       note("Готовлю файл… " + Math.min(100, Math.round(pos / blob.size * 100)) + "%");
       return part.arrayBuffer().then(function (buf) {
@@ -1670,8 +1673,8 @@ body.clean .overlay.show { display: flex; }
   });
 
   /* Превращает фрагментированный MP4 из MediaRecorder в обычный (с полной длительностью в moov). */
-  function fixMp4(src) {
-    var u8 = new Uint8Array(src), dv = new DataView(src);
+  function fixMp4(src, meta) {
+    var u8 = new Uint8Array(src), dv = new DataView(src), sparse = !!meta;
     function u32(o) { return dv.getUint32(o); }
     function u64(o) { return dv.getUint32(o) * 4294967296 + dv.getUint32(o + 4); }
     function tag(o) { return String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]); }
@@ -1687,7 +1690,7 @@ body.clean .overlay.show { display: flex; }
       return r;
     }
     function find(list, t) { for (var i = 0; i < list.length; i++) if (list[i].t === t) return list[i]; return null; }
-    var top = kids(0, u8.length), ftyp = find(top, "ftyp"), moov = find(top, "moov");
+    var top = sparse ? meta.top : kids(0, u8.length), ftyp = find(top, "ftyp"), moov = find(top, "moov");
     if (!moov) return null;
     var mk = kids(moov.b, moov.e), tracks = {}, order = [], trex = {};
     var mvhd = find(mk, "mvhd");
@@ -1716,7 +1719,7 @@ body.clean .overlay.show { display: flex; }
         if (traf.t !== "traf") return;
         var tf = kids(traf.b, traf.e), tfhd = find(tf, "tfhd"), tid = u32(tfhd.b + 4), fl = u8[tfhd.b + 1] * 65536 + u8[tfhd.b + 2] * 256 + u8[tfhd.b + 3];
         var tr = tracks[tid]; if (!tr) return;
-        var p = tfhd.b + 8, base = b.o, dd = trex[tid] || { dur: 0, size: 0, flags: 0 };
+        var p = tfhd.b + 8, base = b.oo !== undefined ? b.oo : b.o, dd = trex[tid] || { dur: 0, size: 0, flags: 0 };
         if (fl & 1) { base = u64(p); p += 8; }
         if (fl & 2) p += 4;
         var dDur = dd.dur, dSize = dd.size, dFl = dd.flags;
@@ -1729,7 +1732,7 @@ body.clean .overlay.show { display: flex; }
         tf.forEach(function (run) {
           if (run.t !== "trun") return;
           var ver = u8[run.b], rf = u8[run.b + 1] * 65536 + u8[run.b + 2] * 256 + u8[run.b + 3], n = u32(run.b + 4), q = run.b + 8, off;
-          if (rf & 1) { off = base + dv.getInt32(q); q += 4; } else off = cur === null ? traf.o : cur;
+          if (rf & 1) { off = base + dv.getInt32(q); q += 4; } else off = cur === null ? traf.o - b.o + (b.oo !== undefined ? b.oo : b.o) : cur;
           var first = null; if (rf & 4) { first = u32(q); q += 4; }
           var chunk = { off: off, n: n, size: 0 };
           for (var i = 0; i < n; i++) {
@@ -1754,7 +1757,7 @@ body.clean .overlay.show { display: flex; }
       if (t.video || !t.chunks) return;
       var si = 0;
       if (codec === "mp4a") { t.samples.forEach(function (s) { s.d = 1024; }); }
-      else if (codec === "Opus") {
+      else if (codec === "Opus" && !sparse) {
         t.chunks.forEach(function (c) {
           var o = c.off;
           for (var i = 0; i < c.n; i++, si++) {
@@ -1766,7 +1769,7 @@ body.clean .overlay.show { display: flex; }
           }
         });
       }
-      if (codec === "mp4a" || codec === "Opus") { t.dur = 0; t.samples.forEach(function (s) { t.dur += s.d; }); }
+      if (codec === "mp4a" || (codec === "Opus" && !sparse)) { t.dur = 0; t.samples.forEach(function (s) { t.dur += s.d; }); }
     });
     // карта «исходное смещение -> новое смещение в mdat»
     var acc = 0; mdats.forEach(function (m) { m.n = acc; acc += m.l; });
@@ -1845,12 +1848,49 @@ body.clean .overlay.show { display: flex; }
     var newMoov = buildMoov(ftypBytes.length + moovSize + mdatHdr);
     var total = ftypBytes.length + newMoov.length + mdatHdr + acc;
     if (total >= 4294967296) return null;
+    if (sparse) {
+      var head = new Uint8Array(ftypBytes.length + newMoov.length + mdatHdr);
+      head.set(ftypBytes, 0); head.set(newMoov, ftypBytes.length);
+      var hp = ftypBytes.length + newMoov.length;
+      new DataView(head.buffer).setUint32(hp, acc + mdatHdr); head.set([109, 100, 97, 116], hp + 4);
+      return { head: head, mdats: mdats };
+    }
     var out = new Uint8Array(total), p = 0;
     out.set(ftypBytes, p); p += ftypBytes.length;
     out.set(newMoov, p); p += newMoov.length;
     new DataView(out.buffer).setUint32(p, acc + mdatHdr); out.set([109, 100, 97, 116], p + 4); p += 8;
     mdats.forEach(function (m) { out.set(u8.subarray(m.s, m.s + m.l), p); p += m.l; });
     return out;
+  }
+
+  /* Потоковая версия: читает из Blob только заголовки (moof/moov), видео и звук не копирует в память,
+     поэтому работает и с роликами на 1 ГБ и больше. */
+  function fixMp4Blob(blob) {
+    var size = blob.size, pos = 0, parts = [], cpos = 0, top = [];
+    function rd(a, n) { return blob.slice(a, Math.min(size, a + n)).arrayBuffer(); }
+    function next() {
+      if (pos + 8 > size) return Promise.resolve();
+      return rd(pos, 16).then(function (h) {
+        var d = new DataView(h), sz = d.getUint32(0), hs = 8, t = String.fromCharCode(d.getUint8(4), d.getUint8(5), d.getUint8(6), d.getUint8(7));
+        if (sz === 1) { sz = d.getUint32(8) * 4294967296 + d.getUint32(12); hs = 16; } else if (sz === 0) sz = size - pos;
+        if (sz < hs || pos + sz > size) return;
+        if (t === "mdat") { top.push({ t: t, o: 0, oo: pos, b: pos + hs, e: pos + sz }); pos += sz; return next(); }
+        return rd(pos, sz).then(function (bb) {
+          top.push({ t: t, o: cpos, oo: pos, b: cpos + hs, e: cpos + sz });
+          parts.push(bb); cpos += sz; pos += sz; return next();
+        });
+      });
+    }
+    return next().then(function () {
+      while (top.length && top[top.length - 1].t === "moof") { var lb = top.pop(); cpos -= lb.e - lb.o; parts.pop(); }
+      var buf = new Uint8Array(cpos), q = 0;
+      parts.forEach(function (bb) { buf.set(new Uint8Array(bb), q); q += bb.byteLength; });
+      var r = fixMp4(buf.buffer, { top: top });
+      if (!r) return null;
+      var arr = [r.head];
+      r.mdats.forEach(function (m) { arr.push(blob.slice(m.s, m.s + m.l)); });
+      return new Blob(arr, { type: "video/mp4" });
+    });
   }
 
   /* ===================== камера и субтитры ===================== */
