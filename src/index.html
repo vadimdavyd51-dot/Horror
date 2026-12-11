@@ -1025,7 +1025,8 @@ body.clean .overlay.show { display: flex; }
     });
   }
   function roadView(c, t, taxi) {
-    var vx = 640, vy = 250, sp = VEH.speed, ph = VEH.d * 0.00016, bot = 720;
+    var vx = 640, vy = 250, sp = VEH.speed, ph = -VEH.d * 0.00016, bot = 720;
+    function wr1(x) { return ((x % 1) + 1) % 1; }
     var g = c.createLinearGradient(0, 0, 0, vy + 10);
     if (!taxi) { g.addColorStop(0, "#52657c"); g.addColorStop(0.7, "#9aa9b9"); g.addColorStop(1, "#cdd4db"); }
     else { g.addColorStop(0, "#070b16"); g.addColorStop(0.7, "#1b2138"); g.addColorStop(1, "#423a4f"); }
@@ -1045,11 +1046,11 @@ body.clean .overlay.show { display: flex; }
     PF(c, "M" + (vx - 5) + " " + vy + " L" + (vx + 5) + " " + vy + " L-80 " + bot + " L-280 " + bot + "Z", taxi ? "#3e4558" : "#d3dae1");
     [-1, 1].forEach(function (sd) { PF(c, "M" + (vx - 1.5) + " " + vy + " L" + (vx + 1.5) + " " + vy + " L" + (vx + sd * 330 + 70) + " " + bot + " L" + (vx + sd * 330 - 70) + " " + bot + "Z", taxi ? "rgba(10,12,20,.45)" : "rgba(95,106,120,.5)"); });
     for (var i = 0; i < 12; i++) {
-      var z = (i / 12 + ph * 3) % 1, s = z * z, yy = vy + (bot - vy) * s, len = 4 + 130 * s, ww = 1.5 + 18 * s;
+      var z = wr1(i / 12 + ph * 3), s = z * z, yy = vy + (bot - vy) * s, len = 4 + 130 * s, ww = 1.5 + 18 * s;
       c.fillStyle = taxi ? "rgba(235,238,245,.55)" : "rgba(246,249,252,.7)"; c.fillRect(vx - ww / 2, yy, ww, len);
     }
     var items = [];
-    for (var side = -1; side <= 1; side += 2) for (var k = 0; k < 16; k++) items.push({ z: (k / 16 + ph * 1.4 + (side > 0 ? 0.031 : 0)) % 1, side: side, k: k });
+    for (var side = -1; side <= 1; side += 2) for (var k = 0; k < 16; k++) items.push({ z: wr1(k / 16 + ph * 1.4 + (side > 0 ? 0.031 : 0)), side: side, k: k });
     items.sort(function (a, b) { return a.z - b.z; });
     items.forEach(function (it) {
       var s = Math.pow(it.z, 2.3), base = vy + (bot - vy) * s * 0.985, off = 40 + (150 + hsh(it.k, it.side) * 160) * s * 3.2 + 900 * s * 0.6, x = vx + it.side * off;
@@ -1075,10 +1076,10 @@ body.clean .overlay.show { display: flex; }
       }
     });
     for (var f = 0; f < 140; f++) {
-      var a = hsh(f, 7) * TAU, u = (hsh(f, 8) + ph * 6) % 1, r = Math.pow(u, 1.8);
+      var a = hsh(f, 7) * TAU, u = wr1(hsh(f, 8) + ph * 6), r = Math.pow(u, 1.8);
       var fx = vx + Math.cos(a) * r * 1000, fy = vy + Math.sin(a) * r * 560 + 40 * r;
       c.strokeStyle = "rgba(255,255,255," + ((0.1 + 0.55 * u) * (0.25 + 0.75 * sp)).toFixed(2) + ")"; c.lineWidth = 0.6 + 2.6 * u;
-      c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx - Math.cos(a) * (3 + 36 * u * sp), fy - Math.sin(a) * (3 + 20 * u * sp)); c.stroke();
+      c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx + Math.cos(a) * (3 + 36 * u * sp), fy + Math.sin(a) * (3 + 20 * u * sp)); c.stroke();
     }
   }
   function headBeams(c, G, taxi) {
@@ -1732,7 +1733,6 @@ body.clean .overlay.show { display: flex; }
     function wipeTick() { var t = now0(); tone(s.g, "sine", 120, 70, t, 0.09, 0.07, 0.004); burst(s.g, t, 0.05, 0.03, "lowpass", 700, 0.7); }
     // ухабы и скрип кабины
     s.every(6000, 14000, function () { VEH.bump = 1; });
-    if (!taxi) s.every(9000, 22000, function () { if (FLOORCREAK) playBuf(s.g, FLOORCREAK, now0(), 0.16, 0.6); });
     VEH.sfx = function (kind) {
       if (s.dead) return; var t = now0();
       if (kind === "bump") { tone(s.g, "sine", 70, 38, t, 0.28, taxi ? 0.14 : 0.22, 0.004); burst(s.g, t, 0.12, taxi ? 0.04 : 0.06, "lowpass", 400, 0.7); }
