@@ -2474,7 +2474,10 @@ body.clean .overlay.show { display: flex; }
         if (fl & 16) { dSize = u32(p); p += 4; }
         if (fl & 32) { dFl = u32(p); p += 4; }
         var tfdt = find(tf, "tfdt");
-        if (tfdt && tr.start === null) tr.start = u8[tfdt.b] === 1 ? u64(tfdt.b + 4) : u32(tfdt.b + 4);
+        var tv0 = tfdt ? (u8[tfdt.b] === 1 ? u64(tfdt.b + 4) : u32(tfdt.b + 4)) : 0;
+        if (tfdt && tr.start === null) tr.start = tv0;
+        if (!tr.ps) { tr.ps = {}; tr.pi0 = {}; }
+        if (tr.ps[pi] === undefined) { tr.ps[pi] = tv0; tr.pi0[pi] = tr.samples.length; }
         var cur = null;
         tf.forEach(function (run) {
           if (run.t !== "trun") return;
@@ -2520,6 +2523,30 @@ body.clean .overlay.show { display: flex; }
       }
       if (codec === "mp4a" || (codec === "Opus" && !sparse)) { t.dur = 0; t.samples.forEach(function (s) { t.dur += s.d; }); }
     });
+    // Стыки частей: у каждой части дорожки начинаются со своим сдвигом (видео обычно позже звука) и кончаются неровно.
+    // Звук — эталон, а видео подгоняем: растягиваем последний кадр части, чтобы начало следующей части совпало со звуком.
+    (function () {
+      var tA = null, tV = null;
+      order.forEach(function (id) { var t = tracks[id]; if (t.video) tV = t; else tA = t; });
+      if (!tA || !tV || !tA.ps || !tV.ps || parts.length < 2) return;
+      var np = parts.length, k, aDur = [], aS = [], vS = [], i0A = [], i0V = [];
+      for (k = 0; k < np; k++) { if (tA.ps[k] === undefined || tV.ps[k] === undefined) return; aS[k] = tA.ps[k] / tA.ts; vS[k] = tV.ps[k] / tV.ts; i0A[k] = tA.pi0[k]; i0V[k] = tV.pi0[k]; }
+      i0A[np] = tA.samples.length; i0V[np] = tV.samples.length;
+      for (k = 0; k < np; k++) { var sd = 0; for (var q = i0A[k]; q < i0A[k + 1]; q++) sd += tA.samples[q].d; aDur[k] = sd / tA.ts; }
+      var Ak = 0, vAct = 0, adj = [];
+      for (k = 0; k < np - 1; k++) {
+        var vd = 0; for (var w = i0V[k]; w < i0V[k + 1]; w++) vd += tV.samples[w].d;
+        Ak += aDur[k];
+        var target = aS[0] + Ak - aS[k + 1] + vS[k + 1] - vS[0];
+        var delta = Math.round((target - (vAct + vd / tV.ts)) * tV.ts), last = tV.samples[i0V[k + 1] - 1];
+        if (!last) return;
+        last.d = Math.max(1, last.d + delta); adj.push(Math.round(delta / tV.ts * 1000) / 1000);
+        var vd2 = 0; for (var w2 = i0V[k]; w2 < i0V[k + 1]; w2++) vd2 += tV.samples[w2].d;
+        vAct += vd2 / tV.ts;
+      }
+      tV.dur = 0; tV.samples.forEach(function (s0) { tV.dur += s0.d; });
+      fixMp4.adj = adj;
+    })();
     // карта «исходное смещение -> новое смещение в mdat»
     var acc = 0; mdats.forEach(function (m) { m.n = acc; acc += m.l; });
     function remap(o, src) {
