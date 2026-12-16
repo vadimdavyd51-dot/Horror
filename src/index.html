@@ -1290,16 +1290,17 @@ body.clean .overlay.show { display: flex; }
       headBeams(c, null, taxi);
       if (taxi && VEH.wait > 0) waitingFigure(c, VEH.wait);
       c.save();
-      var sa = taxi ? 45 : 95, px = (VEH.sx || 0) * sa, an = (VEH.sx || 0) * (taxi ? 0.02 : 0.03);
-      c.translate(px, 0); c.translate(640, 720); c.rotate(an); c.translate(-640, -720);
+      var sa = taxi ? 45 : 95, px = Math.round((VEH.sx || 0) * sa * 1.5) / 1.5, an = (VEH.sx || 0) * (taxi ? 0.02 : 0.03);
+      c.translate(px, 0);
+      // поворот кабины (качка) делает отрисовку кадра в разы дороже, поэтому только у грузовика и только когда качнуло заметно
+      if (!taxi && Math.abs(an) > 0.004) { c.translate(640, 720); c.rotate(an); c.translate(-640, -720); }
       interior(c, t, taxi);
     };
   }
   function cabFront(taxi) {
     return function (c, t) {
       var G = taxi ? VG.taxi : VG.truck, m = G.man, rp = G.panes[G.panes.length - 1];
-      // кадр кабины рисуется с поворотом (качка); без сглаживания это в разы дешевле, на глаз разницы нет
-      c.imageSmoothingEnabled = false; c.drawImage(getFrame(taxi), 0, 0, W, H); c.imageSmoothingEnabled = true;
+      c.drawImage(getFrame(taxi), 0, 0, W, H);
       c.save(); panePath(c, G); c.clip();
       // руль
       var wx = m.x, wr = taxi ? 100 : 124, wy = rp[3] + 4, ry = 0.62;
@@ -1335,7 +1336,7 @@ body.clean .overlay.show { display: flex; }
   var taxiLoc = { name: "Такси", bg: function (c) { R(c, 0, 0, W, H, "#0b0c0e"); }, back: cabBack(true), front: cabFront(true), man: VG.taxi.man, face: [VG.taxi.man.x, VG.taxi.man.y] };
 
   /* поведение машин: ухабы, а у такси — цикл пассажира раз в 7 минут */
-  var TX = { P: 420, first: 30, ride: 200 };
+  var TX = { P: 420, first: 1e9, ride: 200 }; // first: 1e9 — пассажиры и остановки отключены (такси просто едет)
   function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
   function vehTick(now, dt) {
     if (VEH.loc !== cur) { VEH.loc = cur; VEH.t0 = now; VEH.speed = 1; VEH.pas = 0; VEH.wait = 0; VEH.sig = 0; VEH.bump = 0; VEH.phase = ""; }
