@@ -1297,7 +1297,8 @@ body.clean .overlay.show { display: flex; }
   function cabFront(taxi) {
     return function (c, t) {
       var G = taxi ? VG.taxi : VG.truck, m = G.man, rp = G.panes[G.panes.length - 1];
-      c.drawImage(getFrame(taxi), 0, 0, W, H);
+      // кадр кабины рисуется с поворотом (качка); без сглаживания это в разы дешевле, на глаз разницы нет
+      c.imageSmoothingEnabled = false; c.drawImage(getFrame(taxi), 0, 0, W, H); c.imageSmoothingEnabled = true;
       c.save(); panePath(c, G); c.clip();
       // руль
       var wx = m.x, wr = taxi ? 100 : 124, wy = rp[3] + 4, ry = 0.62;
@@ -2217,7 +2218,7 @@ body.clean .overlay.show { display: flex; }
   }
   function beginRec() {
     try {
-      recDrive = true; last = 0; step(performance.now());
+      recDrive = true; last = 0; setPreview(true); step(performance.now());
       ticker = startTicker(tick, 16);
       var vs = rc.captureStream(30);
       var tracks = vs.getVideoTracks();
@@ -2228,7 +2229,7 @@ body.clean .overlay.show { display: flex; }
       recStream = new MediaStream(tracks);
       recParts = []; recSplitting = false; recPartNo = 1; recSplitDone = 0; planSplits();
       rec = newRecorder();
-    } catch (e) { recDrive = false; if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
+    } catch (e) { recDrive = false; setPreview(false); if (ticker) { ticker.stop(); ticker = null; } recReset(); setStatus("Не удалось начать запись: " + (e && e.message ? e.message : "ошибка")); return; }
     rec.start(1000);
     recNote = ""; recPausedFor = 0; recLog = []; recLogAt = 0; wakeOn();
     clearInterval(recSplitTick); recSplitTick = setInterval(checkSplit, 100);
@@ -2257,7 +2258,7 @@ body.clean .overlay.show { display: flex; }
     if (!audio.paused) audio.pause();
   }
   function finishRec() {
-    clearInterval(recSplitTick); wakeOff(); recDrive = false; if (ticker) { ticker.stop(); ticker = null; }
+    clearInterval(recSplitTick); wakeOff(); recDrive = false; setPreview(false); if (ticker) { ticker.stop(); ticker = null; }
     recReset();
     var type = (rec && rec.mimeType) || recMime || "video/webm";
     var blobs = recParts.filter(function (b) { return b.size; });
@@ -3474,6 +3475,8 @@ body.clean .overlay.show { display: flex; }
   var rc = document.createElement("canvas"); rc.width = 1920; rc.height = 1080;
   var rg = rc.getContext("2d");
   var recDrive = false, ticker = null;
+  // во время записи на экран выводится уменьшенное превью (960×540), запись идёт с полного холста rc
+  function setPreview(on) { var w = on ? 960 : 1920, h = on ? 540 : 1080; if (cv.width !== w) { cv.width = w; cv.height = h; } }
   function startTicker(fn, ms) {
     try {
       var url = URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1)}," + ms + ")"], { type: "text/javascript" }));
@@ -3493,6 +3496,15 @@ body.clean .overlay.show { display: flex; }
     requestAnimationFrame(frame);
     if (recDrive || now - last < 30) return;
     last = now; step(now);
+  }
+  // виньетка: градиент запечён в полотно 640×360 для 21 значения cm.k и просто растягивается на кадр
+  var VIG = [];
+  function vigSprite(k) {
+    var i = Math.max(0, Math.min(20, Math.round(k * 20))); if (VIG[i]) return VIG[i];
+    var kk = i / 20, cvv = document.createElement("canvas"); cvv.width = 640; cvv.height = 360; var x = cvv.getContext("2d");
+    var vg = x.createRadialGradient(320, 180, (380 - 150 * kk) / 2, 320, 180, (760 - 120 * kk) / 2);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0," + (0.72 + 0.12 * kk).toFixed(2) + ")");
+    x.fillStyle = vg; x.fillRect(0, 0, 640, 360); return (VIG[i] = cvv);
   }
   function step(now) {
     var dt = Math.min(100, now - (lastT || now)); lastT = now;
@@ -3542,14 +3554,12 @@ body.clean .overlay.show { display: flex; }
     L.front(c, now);
     drawEvents(c, now);
     c.setTransform(SC, 0, 0, SC, 0, 0);
-    var vg = c.createRadialGradient(640, 360, 380 - 150 * cm.k, 640, 360, 760 - 120 * cm.k);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0," + (0.72 + 0.12 * cm.k).toFixed(2) + ")");
-    c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    c.drawImage(vigSprite(cm.k), 0, 0, W, H);
     var fk = flashK(now); if (fk > 0.01) { c.fillStyle = "rgba(210,225,255," + (fk * 0.55).toFixed(3) + ")"; c.fillRect(0, 0, W, H); }
     drawSubs(c, ta);
     c.setTransform(SC, 0, 0, SC, 0, 0);
     if (fade > 0.001) { c.fillStyle = "rgba(0,0,0," + fade.toFixed(3) + ")"; c.fillRect(0, 0, W, H); }
-    if (recDrive) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(rc, 0, 0); }
+    if (recDrive) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(rc, 0, 0, cv.width, cv.height); }
   }
   requestAnimationFrame(frame);
   window.__rk = { CIN: CIN, audio: audio, rebuild: rebuildCin, step: step, fire: fireMark, SPLIT: SPLIT, VEH: VEH, TV: TV, tvPower: tvPower, EV: function () { return EV; } };
