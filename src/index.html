@@ -218,6 +218,7 @@ body.clean .overlay.show { display: flex; }
       <button class="btn" id="repBtn" type="button">Отчёт о записи</button>
       <button class="btn" id="repCopy" type="button" hidden>Копировать отчёт</button>
     </div>
+    <div class="row" id="partsRow" hidden></div>
     <textarea id="repBox" readonly hidden rows="12"></textarea>
   </section>
 </div>
@@ -2265,11 +2266,14 @@ body.clean .overlay.show { display: flex; }
     if (!blobs.length) { setStatus("Запись получилась пустой. Попробуйте ещё раз."); return; }
     if (/mp4/.test(type)) {
       setStatus(blobs.length > 1 ? "Склеиваю " + blobs.length + " части в один ролик…" : "Дорабатываю файл: записываю длительность…");
-      fixMp4Blobs(blobs).then(function (out) {
-        if (out) showRec(out, type);
+      var failMsg = "";
+      var tryMerge = function (noAlign) { fixMp4.noAlign = noAlign; return fixMp4Blobs(blobs); };
+      tryMerge(false).catch(function (e) { failMsg = errText(e); return tryMerge(true); }).then(function (out) {
+        fixMp4.noAlign = false;
+        if (out) { showRec(out, type); if (failMsg) setStatus("Ролик склеен без выравнивания звука (" + failMsg + "). Проверьте синхронизацию."); }
         else if (blobs.length === 1) showRec(blobs[0], type);
-        else { showRec(blobs[0], type); setStatus("Не удалось склеить части. Показана только первая часть."); }
-      }).catch(function () { showRec(blobs[0], type); if (blobs.length > 1) setStatus("Не удалось склеить части. Показана только первая часть."); });
+        else { showRec(blobs[0], type); setStatus("Не удалось склеить части" + (failMsg ? " (" + failMsg + ")" : "") + ". Показана первая часть, остальные сохраните кнопками «Сохранить часть»."); }
+      }).catch(function (e) { fixMp4.noAlign = false; showRec(blobs[0], type); if (blobs.length > 1) setStatus("Не удалось склеить части (" + errText(e) + "). Показана первая часть, остальные сохраните кнопками «Сохранить часть»."); });
     } else if (blobs.length === 1) showRec(blobs[0], type);
     else { showRec(blobs[0], type); setStatus("Формат не позволяет склеить части. Показана только первая."); }
   }
@@ -2302,6 +2306,7 @@ body.clean .overlay.show { display: flex; }
     var head = ["Отчёт о записи (сборка 09.12, части, экран, страж)",
       "запись шла: " + (recWall ? recWall.toFixed(1) + " с" : "не известно") + ", озвучка: " + (hasFile && audio.duration && isFinite(audio.duration) ? audio.duration.toFixed(1) + " с" : "нет файла") + (micStream ? " (микрофон)" : ""),
       "частей записано: " + recParts.length + (recParts.length ? " (" + recParts.map(function (b) { return (b.size / 1048576).toFixed(0) + " МБ"; }).join(", ") + ")" : ""),
+      "склейка: " + (fixMp4.adjErr ? "ошибка выравнивания " + errText(fixMp4.adjErr) : fixMp4.adj ? "поправки стыков, с: " + fixMp4.adj.join(", ") : "без поправок"),
       "тип: " + type + ", итог: " + (blob.size / 1048576).toFixed(1) + " МБ"];
     return mp4Summary(blob).then(function (sm) {
       return head.join("\n") + "\n" + sm + "\nход записи (сек записи→сек озвучки; П=пауза, С=свёрнуто):\n" + recLog.join("  ");
@@ -2317,6 +2322,12 @@ body.clean .overlay.show { display: flex; }
   function showRec(blob, type) {
     $("repBox").value = "Собираю отчёт…"; buildReport(blob, type).then(function (t) { $("repBox").value = t; });
     recBlob = blob; recExt = /mp4/.test(type) ? "mp4" : "webm";
+    var pr = $("partsRow"); pr.textContent = ""; pr.hidden = recParts.length < 2;
+    recParts.forEach(function (pb, i) {
+      var bt = document.createElement("button"); bt.type = "button"; bt.className = "btn"; bt.textContent = "Сохранить часть " + (i + 1) + " (" + (pb.size / 1048576).toFixed(0) + " МБ)";
+      bt.addEventListener("click", function () { savePart = { b: pb, n: i + 1 }; $("saveRec").click(); });
+      pr.appendChild(bt);
+    });
     if (recUrl) URL.revokeObjectURL(recUrl);
     recUrl = URL.createObjectURL(blob);
     $("preview").src = recUrl;
@@ -2376,23 +2387,26 @@ body.clean .overlay.show { display: flex; }
         });
       });
   }
+  var savePart = null;
   $("saveRec").addEventListener("click", function () {
     try {
-      if (!recBlob) { note("Ролика нет. Сначала запишите его."); return; }
+      var B = savePart ? savePart.b : recBlob, U = savePart ? URL.createObjectURL(savePart.b) : recUrl, sfx = savePart ? "-часть" + savePart.n : "";
+      savePart = null;
+      if (!B) { note("Ролика нет. Сначала запишите его."); return; }
       note("Сохраняю… (" + capPlatform() + ")");
       var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
-      var name = "rasskazchik-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "." + recExt;
-      if (isNative()) { saveNative(recBlob, name); return; }
+      var name = "rasskazchik-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + sfx + "." + recExt;
+      if (isNative()) { saveNative(B, name); return; }
       var use = window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null);
       Promise.resolve(use).then(function (dl) {
         if (!dl) {
           try {
-            var a = document.createElement("a"); a.href = recUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+            var a = document.createElement("a"); a.href = U; a.download = name; document.body.appendChild(a); a.click(); a.remove();
             note("Загрузка запущена: " + name + ". Если файла нет, нажмите на видео и удерживайте.");
           } catch (e) { note("Кнопка сохранения здесь недоступна. Нажмите на видео и удерживайте."); }
           return;
         }
-        return dl.save({ filename: name, data: recBlob }).then(function (r) {
+        return dl.save({ filename: name, data: B }).then(function (r) {
           note(r && r.status === "saved" ? "Файл сохранён: " + name : "Файл передан.");
         });
       }).catch(function (e) {
@@ -2527,6 +2541,8 @@ body.clean .overlay.show { display: flex; }
     // Стыки частей: у каждой части дорожки начинаются со своим сдвигом (видео обычно позже звука) и кончаются неровно.
     // Звук — эталон, а видео подгоняем: растягиваем последний кадр части, чтобы начало следующей части совпало со звуком.
     (function () {
+      if (fixMp4.noAlign) return;
+      try {
       var tA = null, tV = null;
       order.forEach(function (id) { var t = tracks[id]; if (t.video) tV = t; else tA = t; });
       if (!tA || !tV || !tA.ps || !tV.ps || parts.length < 2) return;
@@ -2547,6 +2563,7 @@ body.clean .overlay.show { display: flex; }
       }
       tV.dur = 0; tV.samples.forEach(function (s0) { tV.dur += s0.d; });
       fixMp4.adj = adj;
+      } catch (e) { fixMp4.adjErr = e; }
     })();
     // карта «исходное смещение -> новое смещение в mdat»
     var acc = 0; mdats.forEach(function (m) { m.n = acc; acc += m.l; });
