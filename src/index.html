@@ -312,7 +312,7 @@ body.clean .overlay.show { display: flex; }
   }
 
   function drawMan(c, m) {
-    var wint = cur === 8 || cur === 9, guard = cur === 11, lake = cur === 12, jc = guard ? "#2c3850" : lake ? "#4a5a5c" : "#3d5a4a";
+    var wint = cur === 8 || cur === 9, guard = cur === 11, lake = cur === 12, psy = cur === 13, jc = psy ? "#aaa89c" : guard ? "#2c3850" : lake ? "#4a5a5c" : "#3d5a4a";
     // ноги
     R(c, 236, 540, 188, 66, "#262a35", 30);
     R(c, 246, 590, 74, 96, "#2d3240", 24);
@@ -1805,7 +1805,121 @@ body.clean .overlay.show { display: flex; }
   }
   var lakeLoc = { name: "Лодка на озере", bg: lakeBg, back: lakeBack, front: lakeFront, man: LKE.man, face: [LKE.man.x, LKE.man.y] };
 
-  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc, lakeLoc];
+  /* ----- 13. Палата заброшенной психиатрической больницы ----- */
+  var PW = { man: { x: 560, y: 336, s: 0.9 }, loc: -1, face0: 0, face1: 0, nextFace: 0, fl0: 0, fl1: 0, nextFl: 0, drop0: 0, nextDrop: 0, sfx: null, beam: null, wheel: null };
+  function psyBg(c) {
+    var rnd = rng(88), i, x, y;
+    R(c, 0, 0, W, H, "#1a1f19");
+    R(c, 0, 0, W, 340, LG(c, 0, 0, 0, 340, [[0, "#232a22"], [1, "#39443a"]]));
+    for (i = 0; i < 18; i++) E(c, rnd() * W, 30 + rnd() * 290, 30 + rnd() * 80, 14 + rnd() * 34, "rgba(94,104,88," + (0.1 + rnd() * 0.14).toFixed(2) + ")");
+    for (i = 0; i < 30; i++) R(c, rnd() * W, 0, 4 + rnd() * 16, 60 + rnd() * 280, "rgba(12,14,10," + (0.1 + rnd() * 0.2).toFixed(2) + ")");
+    // плитка
+    for (y = 336, i = 0; y < 566; y += 46, i++) for (x = (i % 2 ? -26 : 0); x < W; x += 52) { var v = Math.floor(rnd() * 16); R(c, x + 1, y + 1, 50, 44, "rgb(" + (68 + v) + "," + (82 + v) + "," + (74 + v) + ")", 2); }
+    R(c, 0, 328, W, 10, "#222a22");
+    for (i = 0; i < 9; i++) { var cx = rnd() * W, cy = 350 + rnd() * 200; PS(c, "M" + cx + " " + cy + " l" + (rnd() * 40 - 20) + " " + (14 + rnd() * 24) + " l" + (rnd() * 30 - 15) + " " + (10 + rnd() * 20), "rgba(0,0,0,.55)", 1.6); }
+    R(c, 0, 336, W, 230, LG(c, 0, 336, 0, 566, [[0, "rgba(0,0,0,.15)"], [1, "rgba(0,0,0,.45)"]]));
+    // пол
+    R(c, 0, 566, W, 154, LG(c, 0, 566, 0, 720, [[0, "#2d302b"], [1, "#171916"]]));
+    for (i = 0; i < 10; i++) PS(c, "M" + rnd() * W + " " + (580 + rnd() * 130) + " l" + (rnd() * 120 - 60) + " " + (rnd() * 30 - 15), "rgba(0,0,0,.5)", 2);
+    E(c, 260, 650, 120, 22, "rgba(10,14,18,.9)"); E(c, 240, 646, 60, 8, "rgba(120,140,160,.14)");
+    for (i = 0; i < 40; i++) PF(c, "M" + (rnd() * W) + " " + (590 + rnd() * 120) + " l7 -3 l3 6Z", "rgba(98,106,92," + (0.2 + rnd() * 0.3).toFixed(2) + ")");
+    // следы (счёт дней) на стене
+    for (i = 0; i < 6; i++) { var gx = 300 + (i % 3) * 56, gy = 170 + Math.floor(i / 3) * 44; for (var q = 0; q < 4; q++) PS(c, "M" + (gx + q * 8) + " " + gy + " v26", "rgba(8,8,6,.75)", 2.4); PS(c, "M" + (gx - 4) + " " + (gy + 22) + " L" + (gx + 32) + " " + (gy + 4), "rgba(8,8,6,.75)", 2.4); }
+    // железная дверь слева
+    R(c, 52, 112, 206, 490, "#262b29", 4); R(c, 64, 124, 182, 466, LG(c, 64, 0, 246, 0, [[0, "#454b48"], [1, "#363b39"]]), 3);
+    for (i = 0; i < 18; i++) E(c, 76 + (i % 2) * 158, 140 + Math.floor(i / 2) * 50, 3, 3, "#1b1f1d");
+    R(c, 106, 186, 100, 46, "#0a0c0b", 3); R(c, 100, 180, 112, 58, "rgba(0,0,0,0)", 3);
+    PS(c, "M100 180 H212 V238 H100Z", "#222725", 6);
+    R(c, 214, 360, 22, 54, "#161a19", 5); E(c, 225, 387, 6, 6, "#6a6f6c");
+    c.font = "bold 20px monospace"; c.fillStyle = "rgba(190,190,170,.55)"; c.textBaseline = "alphabetic"; c.fillText("№ 13", 100, 168);
+    // стойка капельницы справа
+    PS(c, "M880 190 V650 M880 650 l-44 38 M880 650 l44 38 M880 650 v44", "#6e7370", 4); PS(c, "M880 196 H922", "#6e7370", 4);
+    R(c, 896, 204, 40, 64, "rgba(170,195,205,.5)", 8); R(c, 902, 232, 28, 30, "rgba(120,150,165,.45)", 5); R(c, 912, 266, 8, 18, "rgba(200,215,220,.5)", 2);
+    PS(c, "M916 284 Q930 420 810 548", "rgba(190,210,215,.5)", 2);
+    // решётчатое окно
+    R(c, 920, 84, 270, 260, "#1d2220", 4); R(c, 934, 98, 242, 232, "#0d141d");
+    glow(c, 1040, 180, 90, [140, 165, 190], 0.28); E(c, 1070, 170, 22, 22, "#c9d6de"); E(c, 1078, 166, 22, 22, "rgba(13,20,29,.35)");
+    for (i = 0; i < 5; i++) R(c, 956 + i * 50, 98, 8, 232, "#161a19"); R(c, 934, 190, 242, 8, "#161a19"); R(c, 934, 266, 242, 8, "#161a19");
+    R(c, 912, 340, 286, 12, "#2a302e", 3);
+    // изголовье койки и подушка
+    E(c, 560, 506, 150, 54, "#6e6d62"); E(c, 560, 500, 150, 50, "#7b7a6e"); E(c, 596, 506, 30, 12, "rgba(70,56,30,.4)");
+    R(c, 336, 296, 448, 16, "#1b1d1c", 6); R(c, 344, 346, 432, 12, "#1b1d1c", 4);
+    for (i = 0; i < 10; i++) R(c, 366 + i * 42, 312, 7, 244, "#1d201f", 2);
+    R(c, 340, 276, 20, 330, "#222625", 5); R(c, 760, 276, 20, 330, "#222625", 5); E(c, 350, 270, 14, 9, "#2d3231"); E(c, 770, 270, 14, 9, "#2d3231");
+    // потолок: тёмное пятно
+    R(c, 0, 0, W, 60, "rgba(0,0,0,.35)");
+  }
+  function psyBeam() {
+    if (PW.beam) return PW.beam; var cn = document.createElement("canvas"); cn.width = 640; cn.height = 400; var x = cn.getContext("2d");
+    x.beginPath(); x.moveTo(380, 0); x.lineTo(630, 0); x.lineTo(380, 400); x.lineTo(40, 400); x.closePath();
+    var g = x.createLinearGradient(500, 0, 200, 400); g.addColorStop(0, "rgba(150,175,200,.32)"); g.addColorStop(1, "rgba(150,175,200,0)"); x.fillStyle = g; x.fill(); return (PW.beam = cn);
+  }
+  function psyWheel() {
+    if (PW.wheel) return PW.wheel; var cn = document.createElement("canvas"); cn.width = 210; cn.height = 210; var x = cn.getContext("2d");
+    x.translate(105, 105); x.strokeStyle = "#0a0a0a"; x.lineWidth = 11; x.beginPath(); x.arc(0, 0, 95, 0, TAU); x.stroke();
+    x.strokeStyle = "#8f938d"; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 82, 0, TAU); x.stroke();
+    x.lineWidth = 1.4; x.strokeStyle = "#767a75"; for (var i = 0; i < 18; i++) { var a = i / 18 * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 10, Math.sin(a) * 10); x.lineTo(Math.cos(a) * 82, Math.sin(a) * 82); x.stroke(); }
+    x.fillStyle = "#4b4e4a"; x.beginPath(); x.arc(0, 0, 10, 0, TAU); x.fill(); return (PW.wheel = cn);
+  }
+  var psyLight = null;
+  function psyBulb() {
+    if (psyLight) return psyLight; var cn = document.createElement("canvas"); cn.width = 560; cn.height = 560; var x = cn.getContext("2d");
+    var g = x.createRadialGradient(280, 280, 6, 280, 280, 280); g.addColorStop(0, "rgba(235,235,160,.5)"); g.addColorStop(0.3, "rgba(220,220,140,.2)"); g.addColorStop(1, "rgba(200,200,120,0)"); x.fillStyle = g; x.fillRect(0, 0, 560, 560); return (psyLight = cn);
+  }
+  function psyBack(c, t) {
+    var now = performance.now(), i, G = PW;
+    if (G.loc !== cur) { G.loc = cur; G.face1 = 0; G.fl1 = 0; G.nextFace = now + 16000; G.nextFl = now + 9000; G.nextDrop = now + 3000; G.drop0 = 0; }
+    if (now > G.nextFace && now > G.face1) { G.face0 = now; G.face1 = now + 2600; G.nextFace = now + 35000 + Math.random() * 40000; if (G.sfx) G.sfx("face"); }
+    if (now > G.nextFl && now > G.fl1) { G.fl0 = now; G.fl1 = now + 1500; G.nextFl = now + 25000 + Math.random() * 30000; if (G.sfx) G.sfx("flicker"); }
+    var on = 1;
+    if (now < G.fl1) { var k = Math.floor((now - G.fl0) / 90); on = (k % 3 === 1 || k === 9) ? 0.15 : 1; }
+    G.on = on;
+    // лунный свет из окна
+    c.save(); c.globalAlpha = 0.9 + 0.1 * Math.sin(now / 1800); c.drawImage(psyBeam(), 560, 330); c.restore();
+    for (i = 0; i < 26; i++) { var px = 700 + ((i * 97 + now * 0.008 * (1 + (i % 3))) % 420) - (now * 0.003 + i * 11) % 60, py = 340 + ((i * 53 + now * 0.012) % 340); R(c, px - (py - 340) * 0.28, py, 2, 2, "rgba(210,225,240," + (0.25 + 0.2 * Math.sin(now / 700 + i)).toFixed(2) + ")"); }
+    // лампочка на шнуре
+    PS(c, "M640 0 V104", "#0c0c0b", 3); R(c, 628, 100, 24, 18, "#2a2b28", 3); E(c, 640, 128, 15, 17, on > 0.5 ? "#f3f0c0" : "#4d4a35");
+    PS(c, "M626 112 Q640 150 654 112 M630 128 H650", "rgba(20,20,18,.8)", 1.4);
+    c.save(); c.globalAlpha = on * (0.9 + 0.1 * Math.random()); c.drawImage(psyBulb(), 360, -150); c.restore();
+    // капля с потолка
+    if (now > G.nextDrop && !G.drop0) { G.drop0 = now; }
+    if (G.drop0) {
+      var d = (now - G.drop0) / 1000;
+      if (d < 0.9) { var dy = 4 + 640 * (d / 0.9) * (d / 0.9); E(c, 262, dy, 2.6, 4.6, "rgba(170,195,215,.8)"); }
+      else if (d < 2.2) { var r2 = (d - 0.9) / 1.3; ring(c, 262, 652, 10 + r2 * 70, 3 + r2 * 9, 0.3 * (1 - r2)); if (!G.dropSnd) { G.dropSnd = 1; if (G.sfx) G.sfx("drip"); } }
+      else { G.drop0 = 0; G.dropSnd = 0; G.nextDrop = now + 5000 + Math.random() * 9000; }
+    }
+    // капелька в капельнице
+    E(c, 916, 268 + ((now / 650) % 1) * 12, 1.6, 2.6, "rgba(210,225,230,.8)");
+    // глазок в двери
+    R(c, 106, 186, 100, 46, "#050606", 3);
+    if (now < G.face1) {
+      var u = (now - G.face0) / (G.face1 - G.face0), fa = Math.min(1, u * 6) * Math.min(1, (1 - u) * 6) * (Math.random() < 0.08 ? 0.4 : 1);
+      c.save(); c.globalAlpha = fa; c.beginPath(); c.rect(106, 186, 100, 46); c.clip();
+      E(c, 156 + (u - 0.5) * 8, 212, 22, 30, "#cfd6cc"); E(c, 146 + (u - 0.5) * 8, 205, 4.6, 6, "#030303"); E(c, 168 + (u - 0.5) * 8, 205, 4.6, 6, "#030303"); E(c, 157 + (u - 0.5) * 8, 224, 5, 8, "#1a0c0c");
+      c.restore();
+    }
+    c.save(); c.beginPath(); c.rect(0, 0, W, 610); c.clip(); // ноги рассказчика прячутся под одеялом
+  }
+  function psyFront(c, t) {
+    var now = performance.now(), i, sw = Math.sin(now / 1700) * 3 + (now < PW.face1 ? Math.sin((now - PW.face0) / 90) * 5 : 0);
+    c.restore(); // снять обрезку ног
+    // одеяло
+    PF(c, "M334 560 Q440 536 560 540 Q690 536 788 560 L800 648 L322 648Z", "#6d6e66");
+    PF(c, "M334 560 Q440 536 560 540 Q690 536 788 560 L786 570 Q690 548 560 552 Q440 548 336 570Z", "#85867b");
+    PS(c, "M420 580 Q470 600 440 640 M560 570 Q600 604 570 644 M690 582 Q730 604 710 640", "rgba(20,20,16,.35)", 3);
+    E(c, 500, 608, 36, 14, "rgba(70,52,30,.35)"); E(c, 650, 596, 24, 10, "rgba(64,30,24,.3)");
+    // ремни по бокам койки
+    PS(c, "M352 566 Q" + (354 + sw) + " 600 " + (350 + sw * 1.5) + " 646", "#2a1e16", 10); R(c, 340 + sw * 1.5, 642, 22, 14, "#8a8d88", 2);
+    PS(c, "M768 566 Q" + (766 - sw) + " 600 " + (770 - sw * 1.5) + " 646", "#2a1e16", 10); R(c, 758 - sw * 1.5, 642, 22, 14, "#8a8d88", 2);
+    // спинка в ногах
+    R(c, 330, 648, 460, 12, "#1d201f", 4); for (i = 0; i < 12; i++) R(c, 346 + i * 38, 660, 6, 50, "#1d201f", 2);
+    R(c, 322, 648, 20, 70, "#222625", 4); R(c, 780, 648, 20, 70, "#222625", 4);
+    if (PW.on < 0.9) { c.fillStyle = "rgba(0,0,0," + (0.55 * (1 - PW.on)).toFixed(2) + ")"; c.fillRect(0, 0, W, H); }
+  }
+  var psyLoc = { name: "Палата психбольницы", bg: psyBg, back: psyBack, front: psyFront, man: PW.man, face: [PW.man.x, PW.man.y] };
+
+  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc, lakeLoc, psyLoc];
   var cur = 0, fade = 0, fadeDir = 0, pending = -1;
 
   function buildBg(i) {
@@ -2194,8 +2308,8 @@ body.clean .overlay.show { display: flex; }
     });
   }
 
-  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3, 0.65];
-  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1, 1]; // выравнивание громкости между локациями
+  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3, 0.65, 0.85];
+  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1, 1, 1]; // выравнивание громкости между локациями
   // общий звук салона: двигатель (низкий «ход» с пульсацией), дорога, ветер
   function vehScene(s, taxi) {
     var o = s.keep(ctx.createOscillator()); o.type = "triangle"; o.frequency.value = taxi ? 34 : 28;
@@ -2449,6 +2563,20 @@ body.clean .overlay.show { display: flex; }
         } else if (kind === "shore") {
           tone(s.g, "sine", 1175, 0, t, 0.9, 0.02, 0.003); tone(s.g, "sine", 1175, 0, t + 1.6, 0.9, 0.014, 0.003);
         }
+      };
+      return s;
+    },
+    // 13. Палата: капли, лязг и далёкие удары, стук в дверь, щелчки лампочки
+    function (s) {
+      s.wind(0.009, 360);
+      s.every(9000, 22000, function () { var t = now0(); burst(s.g, t, 0.35, 0.035, "lowpass", 700, 0.6); tone(s.g, "sine", 150, 70, t, 0.25, 0.05, 0.01); });
+      s.every(30000, 70000, function () { var t = now0(), k; for (k = 0; k < 4; k++) clink(s.g, t + k * rnd(0.06, 0.16), 0.05, 500, 900); });
+      s.every(45000, 100000, function () { var t = now0(); tone(s.g, "sine", 95, 40, t, 0.4, 0.2, 0.01); burst(s.g, t, 0.6, 0.05, "lowpass", 500, 0.5); });
+      PW.sfx = function (kind) {
+        if (s.dead) return; var t = now0(), k;
+        if (kind === "drip") { tone(s.g, "sine", 1250, 520, t, 0.1, 0.07, 0.003); tone(s.g, "sine", 1000, 450, t + 0.22, 0.08, 0.03, 0.003); }
+        else if (kind === "flicker") { for (k = 0; k < 10; k++) if (k % 3 === 1 || k === 9) { burst(s.g, t + k * 0.09, 0.012, 0.09, "bandpass", 2600, 2); tone(s.g, "square", 700, 300, t + k * 0.09, 0.015, 0.02, 0.001); } }
+        else if (kind === "face") { for (k = 0; k < 3; k++) { tone(s.g, "sine", 135, 62, t + 0.7 + k * 0.5, 0.14, 0.2, 0.005); burst(s.g, t + 0.7 + k * 0.5, 0.05, 0.05, "lowpass", 600, 0.6); } }
       };
       return s;
     }
