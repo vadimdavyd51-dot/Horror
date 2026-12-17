@@ -312,7 +312,7 @@ body.clean .overlay.show { display: flex; }
   }
 
   function drawMan(c, m) {
-    var wint = cur === 8 || cur === 9, guard = cur === 11;
+    var wint = cur === 8 || cur === 9, guard = cur === 11, lake = cur === 12, jc = guard ? "#2c3850" : lake ? "#4a5a5c" : "#3d5a4a";
     // ноги
     R(c, 236, 540, 188, 66, "#262a35", 30);
     R(c, 246, 590, 74, 96, "#2d3240", 24);
@@ -322,13 +322,13 @@ body.clean .overlay.show { display: flex; }
     // торс
     c.save();
     c.translate(0, 568 * (1 - m.br)); c.scale(1, m.br);
-    PF(c, wint ? "M228 414 Q330 362 432 414 L452 568 L208 568 Z" : "M246 408 Q330 372 414 408 L432 568 L228 568 Z", wint ? "#7d6542" : guard ? "#2c3850" : "#3d5a4a");
+    PF(c, wint ? "M228 414 Q330 362 432 414 L452 568 L208 568 Z" : "M246 408 Q330 372 414 408 L432 568 L228 568 Z", wint ? "#7d6542" : jc);
     PS(c, "M330 392 V568", wint ? "#2b2118" : guard ? "#1c2434" : "#2c4337", 3);
     if (!wint) {
       PF(c, "M300 380 L330 410 L360 380 Z", "#e9dfcf");
       [440, 480, 520].forEach(function (y) { E(c, 330, y, 4, 4, "#e9dfcf"); });
-      PS(c, "M258 418 Q224 470 212 520 L188 514", guard ? "#2c3850" : "#3d5a4a", 44);
-      PS(c, "M402 418 Q436 470 448 520 L472 514", guard ? "#2c3850" : "#3d5a4a", 44);
+      PS(c, "M258 418 Q224 470 212 520 L188 514", jc, 44);
+      PS(c, "M402 418 Q436 470 448 520 L472 514", jc, 44);
       E(c, 184, 512, 21, 21, "#e9b98f");
       E(c, 476, 512, 21, 21, "#e9b98f");
     } else {
@@ -363,6 +363,11 @@ body.clean .overlay.show { display: flex; }
       PF(c, "M398 262 Q416 296 408 340 Q392 352 376 338 L374 278Z", "#6d4c30");
       PF(c, "M408 340 Q392 352 376 338 L378 354 Q394 368 410 356Z", "#d8ccb8");
       E(c, 330, 222, 9, 9, "#c9a24a"); E(c, 330, 222, 5, 5, "#8a6a22");
+    }
+    if (lake) {
+      PF(c, "M262 266 Q252 196 330 188 Q408 196 398 266 Q330 248 262 266Z", "#3b4a52");
+      PF(c, "M258 268 Q330 250 402 268 L400 252 Q330 234 260 252Z", "#566872");
+      E(c, 330, 186, 11, 9, "#566872");
     }
     if (guard) {
       PF(c, "M264 262 Q258 204 330 194 Q402 204 396 262 Q330 246 264 262Z", "#1f2638");
@@ -1701,7 +1706,106 @@ body.clean .overlay.show { display: flex; }
   }
   var guardLoc = { name: "Ночной сторож", bg: guardBg, back: guardBack, front: guardFront, man: GRD.man, face: [GRD.man.x, GRD.man.y] };
 
-  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc];
+  /* ----- 12. Лодка на туманном озере ----- */
+  var LKE = { man: { x: 560, y: 334, s: 0.86 }, loc: -1, e1: 0, e1a: 0, e1b: 0, e3: 0, e3a: 0, e3b: 0, ln: 0, sfx: null, fogs: null, ring: [] };
+  function lkFog() {
+    if (LKE.fogs) return LKE.fogs;
+    var out = [], rn = rng(9), k, i;
+    for (k = 0; k < 3; k++) {
+      var cn = document.createElement("canvas"); cn.width = 1280; cn.height = 220; var x = cn.getContext("2d");
+      for (i = 0; i < 24; i++) {
+        var cx = rn() * 1280, cy = 50 + rn() * 120, rx = 100 + rn() * 170, ry = 22 + rn() * 44;
+        [-1280, 0, 1280].forEach(function (o) {
+          var g = x.createRadialGradient(cx + o, cy, 0, cx + o, cy, rx); g.addColorStop(0, "rgba(205,222,228,.7)"); g.addColorStop(1, "rgba(205,222,228,0)");
+          x.save(); x.translate(0, cy); x.scale(1, ry / rx); x.translate(0, -cy); x.fillStyle = g; x.fillRect(cx + o - rx, cy - rx, rx * 2, rx * 2); x.restore();
+        });
+      }
+      out.push(cn);
+    }
+    return (LKE.fogs = out);
+  }
+  function lkFogDraw(c, k, y, a, sp, now) {
+    var cn = lkFog()[k], off = (now * sp) % 1280; c.save(); c.globalAlpha = a; c.drawImage(cn, -off, y); c.drawImage(cn, 1280 - off, y); c.restore();
+  }
+  function lakeBg(c) {
+    var rnd = rng(61), i;
+    R(c, 0, 0, W, 360, LG(c, 0, 0, 0, 360, [[0, "#070d14"], [0.7, "#142129"], [1, "#22333b"]]));
+    for (i = 0; i < 40; i++) E(c, rnd() * W, rnd() * 190, 1, 1, "rgba(210,225,240," + (0.15 + rnd() * 0.45).toFixed(2) + ")");
+    glow(c, 930, 130, 260, [170, 195, 215], 0.45); E(c, 930, 130, 40, 40, "#dfe9ee"); E(c, 944, 122, 40, 40, "rgba(20,32,40,.1)");
+    // дальний берег: два ряда ёлок
+    var lay = [["#16252b", 318, 38, 74], ["#0a1417", 340, 54, 110]];
+    lay.forEach(function (L) {
+      var x = -10; R(c, 0, L[1], W, 40, L[0]);
+      while (x < W + 20) { var h = L[2] + rnd() * L[3], w = 16 + rnd() * 16; PF(c, "M" + (x - w) + " " + L[1] + " L" + x + " " + (L[1] - h) + " L" + (x + w) + " " + L[1] + "Z", L[0]); x += w * (0.9 + rnd() * 0.6); }
+    });
+    // озеро
+    R(c, 0, 344, W, 376, LG(c, 0, 344, 0, 720, [[0, "#1b2d35"], [0.35, "#0f1d24"], [1, "#04090c"]]));
+    // камыш по краям
+    for (i = 0; i < 22; i++) {
+      var side = i < 11 ? 0 : 1, rx = side ? 1180 + rnd() * 120 : -10 + rnd() * 130, h = 120 + rnd() * 190, lean = (side ? -1 : 1) * (10 + rnd() * 40);
+      PS(c, "M" + rx + " 740 Q" + (rx + lean * 0.3) + " " + (740 - h * 0.6) + " " + (rx + lean) + " " + (740 - h), "#050a0b", 3 + rnd() * 2);
+      if (rnd() < 0.5) E(c, rx + lean, 740 - h - 8, 3.4, 12, "#0a1112", lean * 0.01);
+    }
+  }
+  function ring(c, cx, cy, rx, ry, a) { if (a <= 0.003) return; c.strokeStyle = "rgba(190,215,225," + a.toFixed(3) + ")"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.stroke(); }
+  function lakeBack(c, t) {
+    var now = performance.now(), i, G = LKE;
+    if (G.loc !== cur) { G.loc = cur; G.e1b = 0; G.e3b = 0; G.e1 = now + 18000; G.e3 = now + 30000; }
+    if (now > G.e1 && now > G.e1b) { G.e1a = now; G.e1b = now + 7500; G.e1 = now + 40000 + Math.random() * 40000; if (G.sfx) G.sfx("under"); }
+    if (now > G.e3 && now > G.e3b) { G.e3a = now; G.e3b = now + 9000; G.e3 = now + 60000 + Math.random() * 50000; if (G.sfx) G.sfx("shore"); }
+    lkFogDraw(c, 0, 250, 0.55, 0.004, now);
+    if (now < G.e3b) { // огонёк на дальнем берегу
+      var u3 = (now - G.e3a) / (G.e3b - G.e3a), lx = 210 + u3 * 150, fa = Math.sin(u3 * Math.PI) * (0.75 + 0.25 * Math.random());
+      gdGl(c, lx, 336, 30, [255, 200, 110], fa); R(c, lx - 1.5, 334, 3, 4, "rgba(255,230,170," + fa.toFixed(2) + ")");
+    }
+    lkFogDraw(c, 1, 330, 0.5, 0.007, now);
+    // лунная дорожка
+    for (i = 0; i < 22; i++) {
+      var y = 350 + i * 15, w = 10 + i * 6 + 8 * Math.sin(now / 700 + i), x = 930 + Math.sin(now / 1300 + i * 1.3) * (4 + i * 0.9);
+      R(c, x - w / 2, y, w, 2.4, "rgba(205,222,232," + (0.1 + 0.07 * Math.sin(now / 500 + i * 2)).toFixed(3) + ")");
+    }
+    // круги на воде вокруг лодки
+    var ph = (now / 5200) % 1;
+    for (i = 0; i < 3; i++) { var q = (ph + i / 3) % 1; ring(c, 575, 610, 270 + q * 150, 22 + q * 14, 0.2 * (1 - q)); }
+    if (now < G.e1b) { // под лодкой проплывает что-то длинное и тёмное
+      var u = (now - G.e1a) / (G.e1b - G.e1a), bx = -260 + u * 1800, a1 = Math.sin(u * Math.PI);
+      c.save(); c.globalAlpha = 0.6 * a1;
+      for (i = 0; i < 9; i++) { var px = bx - i * 46, py = 650 + Math.sin(u * 14 - i * 0.7) * 10, rx = 62 - i * 5, ry = 17 - i * 1.2; E(c, px, py, Math.max(6, rx), Math.max(4, ry), "#010304"); }
+      c.restore();
+      var rp = (u * 2) % 1; ring(c, 575, 610, 120 + rp * 300, 10 + rp * 26, 0.28 * (1 - rp) * a1);
+    }
+    // качка лодки
+    var by = Math.sin(now / 900) * 3 + Math.sin(now / 370) * 1.1, ro = Math.sin(now / 1300) * 0.012 + (now < G.e1b ? Math.sin((now - G.e1a) / 260) * 0.012 * Math.sin((now - G.e1a) / (G.e1b - G.e1a) * Math.PI) : 0);
+    c.save(); c.translate(0, by); c.translate(575, 600); c.rotate(ro); c.translate(-575, -600);
+    // дальний борт и скамья
+    PS(c, "M300 478 Q570 494 850 472", "#241911", 16); PS(c, "M300 470 Q570 486 850 464", "#3a2b1c", 5);
+    c.save(); c.beginPath(); c.rect(0, 0, W, 575); c.clip(); // ноги рассказчика прячутся в лодке
+  }
+  function lakeFront(c, t) {
+    var now = performance.now(), i, sw = Math.sin(now / 1500) * 0.05;
+    c.restore(); // снять обрезку ног
+    // борт лодки спереди
+    PF(c, "M280 500 Q570 538 862 494 L822 590 Q575 634 322 594 Z", "#3a2a1b");
+    PF(c, "M280 500 Q570 538 862 494 L858 508 Q570 552 286 514 Z", "#5d4630");
+    for (i = 1; i < 4; i++) PS(c, "M" + (292 + i * 6) + " " + (514 + i * 20) + " Q570 " + (552 + i * 21) + " " + (850 - i * 7) + " " + (508 + i * 20), "rgba(10,6,3,.55)", 2);
+    for (i = 0; i < 9; i++) E(c, 330 + i * 60, 520 + Math.sin(i) * 3 + 14, 2.4, 2.4, "#16100a");
+    PF(c, "M322 594 Q575 634 822 590 L810 606 Q575 650 336 610Z", "rgba(0,0,0,.35)");
+    // вёсла
+    var a = sw;
+    c.save(); c.translate(318, 500); c.rotate(a); PS(c, "M0 0 L-150 92", "#7a5d3e", 8); E(c, -158, 100, 11, 30, "#6a5035", -0.55); c.restore();
+    c.save(); c.translate(826, 494); c.rotate(-a); PS(c, "M0 0 L150 96", "#7a5d3e", 8); E(c, 158, 104, 11, 30, "#6a5035", 0.55); c.restore();
+    // фонарь на штоке у левого борта
+    var fl = 0.82 + 0.18 * Math.random();
+    PS(c, "M372 506 V390 Q372 372 392 372", "#1b1510", 5);
+    R(c, 382, 380, 26, 36, "#17120e", 4); R(c, 387, 386, 16, 24, "#ffd68a", 3);
+    gdGl(c, 395, 398, 150, [255, 190, 90], 0.6 * fl); gdGl(c, 395, 398, 48, [255, 225, 160], 0.9 * fl);
+    c.restore(); // конец качки
+    // ближний туман
+    lkFogDraw(c, 2, 500, 0.4 + 0.08 * Math.sin(now / 4000), 0.016, now);
+  }
+  var lakeLoc = { name: "Лодка на озере", bg: lakeBg, back: lakeBack, front: lakeFront, man: LKE.man, face: [LKE.man.x, LKE.man.y] };
+
+  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc, lakeLoc];
   var cur = 0, fade = 0, fadeDir = 0, pending = -1;
 
   function buildBg(i) {
@@ -2090,8 +2194,8 @@ body.clean .overlay.show { display: flex; }
     });
   }
 
-  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3];
-  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1]; // выравнивание громкости между локациями
+  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3, 0.65];
+  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1, 1]; // выравнивание громкости между локациями
   // общий звук салона: двигатель (низкий «ход» с пульсацией), дорога, ветер
   function vehScene(s, taxi) {
     var o = s.keep(ctx.createOscillator()); o.type = "triangle"; o.frequency.value = taxi ? 34 : 28;
@@ -2315,6 +2419,35 @@ body.clean .overlay.show { display: flex; }
           n.connect(f); f.connect(g); g.connect(s.g); n.start(t, Math.random() * 5, 3.8);
         } else if (kind === "mon") {
           tone(s.g, "sine", 1480, 0, t, 0.07, 0.035, 0.004); tone(s.g, "sine", 1480, 0, t + 0.16, 0.07, 0.035, 0.004);
+        }
+      };
+      return s;
+    },
+    // 12. Лодка на озере: тихий плеск, капли с вёсел, далёкая гагара, всплески
+    function (s) {
+      s.wind(0.007, 340);
+      function lap(t, vol) {
+        var n = ctx.createBufferSource(); n.buffer = PB; n.loop = true;
+        var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520;
+        var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.5); g.gain.linearRampToValueAtTime(0.0001, t + 1.7);
+        n.connect(f); f.connect(g); g.connect(s.g); n.start(t, Math.random() * 5, 1.9);
+      }
+      s.every(1500, 3200, function () { lap(now0(), rnd(0.03, 0.055)); });
+      s.every(5000, 12000, function () {
+        var t = now0(), f = rnd(900, 1300); tone(s.g, "sine", f, f * 0.55, t, 0.08, 0.05, 0.003);
+        if (Math.random() < 0.5) tone(s.g, "sine", f * 0.8, f * 0.45, t + 0.19, 0.07, 0.025, 0.003);
+      });
+      s.every(45000, 95000, function () {
+        var t = now0(); tone(s.g, "sine", 430, 700, t, 1.1, 0.045, 0.3); tone(s.g, "sine", 700, 380, t + 1.15, 1.5, 0.045, 0.25);
+      });
+      s.every(22000, 50000, function () { var t = now0(); burst(s.g, t, 0.28, 0.05, "lowpass", 900, 0.7); tone(s.g, "sine", 210, 90, t, 0.18, 0.05, 0.005); });
+      LKE.sfx = function (kind) {
+        if (s.dead) return; var t = now0();
+        if (kind === "under") {
+          tone(s.g, "sine", 120, 52, t + 0.8, 0.22, 0.24, 0.008); tone(s.g, "sine", 110, 48, t + 1.5, 0.2, 0.16, 0.008);
+          for (var k = 0; k < 4; k++) lap(t + k * 1.3, 0.06);
+        } else if (kind === "shore") {
+          tone(s.g, "sine", 1175, 0, t, 0.9, 0.02, 0.003); tone(s.g, "sine", 1175, 0, t + 1.6, 0.9, 0.014, 0.003);
         }
       };
       return s;
