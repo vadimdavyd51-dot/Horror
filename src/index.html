@@ -1812,7 +1812,7 @@ body.clean .overlay.show { display: flex; }
   var lakeLoc = { name: "Лодка на озере", bg: lakeBg, back: lakeBack, front: lakeFront, man: LKE.man, face: [LKE.man.x, LKE.man.y] };
 
   /* ----- 13. Палата заброшенной психиатрической больницы ----- */
-  var PW = { man: { x: 540, y: 340, s: 0.9 }, loc: -1, face0: 0, face1: 0, nextFace: 0, fl0: 0, fl1: 0, nextFl: 0, drop0: 0, nextDrop: 0, sfx: null, beam: null, wheel: null };
+  var PW = { man: { x: 590, y: 340, s: 0.9 }, loc: -1, face0: 0, face1: 0, nextFace: 0, fl0: 0, fl1: 0, nextFl: 0, drop0: 0, nextDrop: 0, sfx: null, beam: null, wheel: null };
   function psyBg(c) {
     var rnd = rng(88), i, x, y;
     R(c, 0, 0, W, H, "#1a1f19");
@@ -1857,9 +1857,6 @@ body.clean .overlay.show { display: flex; }
     R(c, 862, 540, 10, 150, "#3a2a20", 2); R(c, 1232, 540, 10, 150, "#3a2a20", 2); R(c, 862, 612, 380, 6, "#3a2a20", 2); R(c, 872, 542, 360, 150, "rgba(0,0,0,.4)");
     R(c, 1226, 384, 20, 160, "#3a2a20", 5); R(c, 1230, 396, 12, 8, "#5a4030", 2); R(c, 856, 450, 14, 90, "#3a2a20", 4);
     for (i = 0; i < 20; i++) R(c, 870 + (i * 37 % 360), 496 + (i * 11 % 28), 4, 3, "rgba(150,70,30,.35)");
-    // спинка стула
-    R(c, 446, 340, 188, 16, "#3a2a20", 4); R(c, 452, 350, 14, 232, "#4a3426", 3); R(c, 614, 350, 14, 232, "#4a3426", 3);
-    for (i = 0; i < 4; i++) R(c, 476 + i * 36, 372, 8, 150, "#3a2a20", 2);
     PS(c, "M0 0 L120 90 M0 40 L90 90 M0 90 L60 100 M30 0 L100 80 M0 0 Q50 60 120 90", "rgba(200,205,195,.22)", 1); PS(c, "M1280 0 L1160 90 M1280 40 L1190 90 M1280 90 L1220 100 M1250 0 L1180 80", "rgba(200,205,195,.22)", 1);
     [[560, 120, 120, 90], [760, 60, 90, 70], [330, 230, 80, 56], [1196, 560, 70, 60], [30, 340, 40, 90]].forEach(function (b, q) {
       var bx = b[0], by = b[1], bw = b[2], bh = b[3], d = "M" + bx + " " + by; for (var u = 1; u < 7; u++) d += " L" + (bx + bw * u / 6 + (rnd() * 12 - 6)) + " " + (by + (u % 2 ? -rnd() * 10 : rnd() * 10)); d += " L" + (bx + bw) + " " + (by + bh) + " L" + bx + " " + (by + bh * 0.9) + "Z";
@@ -1929,9 +1926,6 @@ body.clean .overlay.show { display: flex; }
     }
   }
   function psyFront(c, t) {
-    // сиденье и ножки стула
-    R(c, 434, 572, 212, 16, "#4a3426", 4); R(c, 436, 572, 208, 4, "#6a4a34", 2);
-    R(c, 440, 588, 12, 118, "#3a2a20", 3); R(c, 628, 588, 12, 118, "#3a2a20", 3); R(c, 440, 650, 200, 6, "#3a2a20", 2);
     if (PW.on < 0.9) { c.fillStyle = "rgba(0,0,0," + (0.55 * (1 - PW.on)).toFixed(2) + ")"; c.fillRect(0, 0, W, H); }
   }
   var psyLoc = { name: "Заброшенная психбольница", bg: psyBg, back: psyBack, front: psyFront, man: PW.man, face: [PW.man.x, PW.man.y] };
