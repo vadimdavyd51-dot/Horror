@@ -1812,7 +1812,7 @@ body.clean .overlay.show { display: flex; }
   var lakeLoc = { name: "Лодка на озере", bg: lakeBg, back: lakeBack, front: lakeFront, man: LKE.man, face: [LKE.man.x, LKE.man.y] };
 
   /* ----- 13. Палата заброшенной психиатрической больницы ----- */
-  var PW = { man: { x: 560, y: 336, s: 0.9 }, loc: -1, face0: 0, face1: 0, nextFace: 0, fl0: 0, fl1: 0, nextFl: 0, drop0: 0, nextDrop: 0, sfx: null, beam: null, wheel: null };
+  var PW = { man: { x: 540, y: 340, s: 0.9 }, loc: -1, face0: 0, face1: 0, nextFace: 0, fl0: 0, fl1: 0, nextFl: 0, drop0: 0, nextDrop: 0, sfx: null, beam: null, wheel: null };
   function psyBg(c) {
     var rnd = rng(88), i, x, y;
     R(c, 0, 0, W, H, "#1a1f19");
@@ -1839,9 +1839,9 @@ body.clean .overlay.show { display: flex; }
     R(c, 214, 360, 22, 54, "#161a19", 5); E(c, 225, 387, 6, 6, "#6a6f6c");
     c.font = "bold 20px monospace"; c.fillStyle = "rgba(190,190,170,.55)"; c.textBaseline = "alphabetic"; c.fillText("№ 13", 100, 168);
     // ржавая стойка капельницы с порванным пакетом
-    PS(c, "M880 190 V650 M880 650 l-44 38 M880 650 l44 38 M880 650 v44", "#5a3f2d", 4); PS(c, "M880 196 H922", "#5a3f2d", 4);
-    PF(c, "M896 204 L936 206 L930 250 L926 268 L916 252 L906 270 L898 250Z", "rgba(150,170,170,.35)");
-    PS(c, "M916 262 Q926 330 905 392 Q896 420 912 470", "rgba(150,165,160,.4)", 2);
+    PS(c, "M800 190 V650 M800 650 l-44 38 M800 650 l44 38 M800 650 v44", "#5a3f2d", 4); PS(c, "M800 196 H842", "#5a3f2d", 4);
+    PF(c, "M816 204 L856 206 L850 250 L846 268 L836 252 L826 270 L818 250Z", "rgba(150,170,170,.35)");
+    PS(c, "M836 262 Q846 330 825 392 Q816 420 832 470", "rgba(150,165,160,.4)", 2);
     // разбитое окно с погнутой решёткой
     R(c, 920, 84, 270, 260, "#1d1a16", 4); R(c, 934, 98, 242, 232, "#0b121a");
     glow(c, 1040, 180, 100, [140, 165, 190], 0.3); E(c, 1070, 170, 22, 22, "#c9d6de"); E(c, 1078, 166, 22, 22, "rgba(11,18,26,.35)");
@@ -1850,19 +1850,23 @@ body.clean .overlay.show { display: flex; }
     PF(c, "M934 98 L990 98 L970 140 L955 120 L940 150Z", "#16120f"); PF(c, "M1176 98 L1120 98 L1140 150 L1160 130Z", "#16120f"); PF(c, "M934 330 L1000 330 L980 300 L960 312 L945 296Z", "#16120f");
     for (i = 0; i < 6; i++) { var vx = 1090 + i * 14; PS(c, "M" + vx + " 98 Q" + (vx + 10 - i * 4) + " " + (150 + i * 14) + " " + (vx - 6) + " " + (190 + i * 20), "#0f1d12", 2.4); E(c, vx - 6, 190 + i * 20, 5, 3, "#17301b"); E(c, vx + 4, 150 + i * 10, 5, 3, "#17301b"); }
     R(c, 912, 340, 286, 12, "#2a2622", 3); PF(c, "M960 340 l14 -8 l8 8 l12 -6 l6 6Z", "rgba(180,200,210,.5)");
-    // ржавое изголовье и рваная подушка
-    E(c, 560, 506, 150, 54, "#4d4a3e"); E(c, 560, 500, 150, 50, "#5b5849"); E(c, 596, 506, 30, 12, "rgba(60,44,24,.5)"); PS(c, "M500 480 l20 14 l-10 14 l24 8", "rgba(0,0,0,.5)", 2);
-    R(c, 336, 296, 448, 16, "#3a2a20", 6); R(c, 344, 346, 432, 12, "#3a2a20", 4);
-    for (i = 0; i < 10; i++) { if (i === 3 || i === 7) continue; R(c, 366 + i * 42, 312, 7, 244, i === 5 ? "#4a3426" : "#3a2a20", 2); }
-    R(c, 340, 276, 20, 330, "#4a3426", 5); R(c, 760, 276, 20, 330, "#4a3426", 5); E(c, 350, 270, 14, 9, "#5a4030"); E(c, 770, 270, 14, 9, "#5a4030");
-    for (i = 0; i < 24; i++) R(c, 340 + (i * 37 % 440), 300 + (i * 53 % 300), 4, 3, "rgba(150,70,30,.35)");
+    // койка у правой стены (вид сбоку)
+    R(c, 856, 526, 392, 12, "#4a3426", 3); R(c, 862, 492, 380, 36, "#7d7660", 12); R(c, 862, 492, 380, 8, "#938c74", 4);
+    E(c, 960, 512, 34, 9, "rgba(70,52,28,.45)"); E(c, 1170, 508, 26, 8, "rgba(60,30,24,.4)");
+    PF(c, "M1010 496 L1062 493 L1084 510 L1040 527 L1004 514Z", "#16120e"); PS(c, "M1018 508 q10 -12 20 0 q10 12 20 0 q10 -12 20 0", "#6a5a46", 2);
+    R(c, 862, 540, 10, 150, "#3a2a20", 2); R(c, 1232, 540, 10, 150, "#3a2a20", 2); R(c, 862, 612, 380, 6, "#3a2a20", 2); R(c, 872, 542, 360, 150, "rgba(0,0,0,.4)");
+    R(c, 1226, 384, 20, 160, "#3a2a20", 5); R(c, 1230, 396, 12, 8, "#5a4030", 2); R(c, 856, 450, 14, 90, "#3a2a20", 4);
+    for (i = 0; i < 20; i++) R(c, 870 + (i * 37 % 360), 496 + (i * 11 % 28), 4, 3, "rgba(150,70,30,.35)");
+    // спинка стула
+    R(c, 446, 340, 188, 16, "#3a2a20", 4); R(c, 452, 350, 14, 232, "#4a3426", 3); R(c, 614, 350, 14, 232, "#4a3426", 3);
+    for (i = 0; i < 4; i++) R(c, 476 + i * 36, 372, 8, 150, "#3a2a20", 2);
     PS(c, "M0 0 L120 90 M0 40 L90 90 M0 90 L60 100 M30 0 L100 80 M0 0 Q50 60 120 90", "rgba(200,205,195,.22)", 1); PS(c, "M1280 0 L1160 90 M1280 40 L1190 90 M1280 90 L1220 100 M1250 0 L1180 80", "rgba(200,205,195,.22)", 1);
     [[560, 120, 120, 90], [760, 60, 90, 70], [330, 230, 80, 56], [1196, 560, 70, 60], [30, 340, 40, 90]].forEach(function (b, q) {
       var bx = b[0], by = b[1], bw = b[2], bh = b[3], d = "M" + bx + " " + by; for (var u = 1; u < 7; u++) d += " L" + (bx + bw * u / 6 + (rnd() * 12 - 6)) + " " + (by + (u % 2 ? -rnd() * 10 : rnd() * 10)); d += " L" + (bx + bw) + " " + (by + bh) + " L" + bx + " " + (by + bh * 0.9) + "Z";
       c.save(); c.clip(new Path2D(d)); R(c, bx - 10, by - 14, bw + 24, bh + 28, "#2a1c15"); for (var rr2 = 0; rr2 < bh + 24; rr2 += 14) for (var cc = (Math.floor(rr2 / 14) % 2 ? -18 : 0); cc < bw + 24; cc += 36) R(c, bx - 10 + cc + 1, by - 14 + rr2 + 1, 34, 12, "rgb(" + (92 + Math.floor(rnd() * 24)) + "," + (52 + Math.floor(rnd() * 14)) + "," + (38 + Math.floor(rnd() * 10)) + ")", 1); c.restore();
     });
-    c.save(); c.translate(850, 470); c.rotate(-0.05); c.font = "bold 36px 'Arial Black',Impact,sans-serif"; c.fillStyle = "#7a1010"; c.textBaseline = "alphabetic"; c.fillText("ОНИ ЕЩЁ ЗДЕСЬ", 0, 0); c.restore();
-    for (i = 0; i < 9; i++) R(c, 856 + i * 24, 474, 3, 14 + (i * 37 % 40), "rgba(122,16,16,.75)", 1);
+    c.save(); c.translate(850, 416); c.rotate(-0.05); c.font = "bold 36px 'Arial Black',Impact,sans-serif"; c.fillStyle = "#7a1010"; c.textBaseline = "alphabetic"; c.fillText("ОНИ ЕЩЁ ЗДЕСЬ", 0, 0); c.restore();
+    for (i = 0; i < 9; i++) R(c, 856 + i * 24, 420, 3, 14 + (i * 37 % 40), "rgba(122,16,16,.75)", 1);
     for (i = 0; i < 14; i++) { var dx = rnd() * W, dy = 600 + rnd() * 110; PF(c, "M" + dx + " " + dy + " l" + (10 + rnd() * 18) + " " + (-6 - rnd() * 8) + " l" + (8 + rnd() * 14) + " " + (4 + rnd() * 8) + " l" + (-10 - rnd() * 8) + " 6Z", "rgba(" + (90 + Math.floor(rnd() * 40)) + "," + (84 + Math.floor(rnd() * 30)) + ",74,.85)"); }
     for (i = 0; i < 10; i++) PF(c, "M" + (rnd() * W) + " " + (620 + rnd() * 90) + " l16 -4 l4 12 l-18 3Z", "rgba(205,205,190,.5)");
     // потолок: тёмное пятно
@@ -1883,8 +1887,8 @@ body.clean .overlay.show { display: flex; }
   var psyCn = null;
   function psyCone() {
     if (psyCn) return psyCn; var cn = document.createElement("canvas"); cn.width = 540; cn.height = 280; var x = cn.getContext("2d");
-    x.beginPath(); x.moveTo(20, 214); x.lineTo(500, 0); x.lineTo(540, 250); x.closePath();
-    var g = x.createRadialGradient(20, 214, 4, 20, 214, 520); g.addColorStop(0, "rgba(255,252,225,.6)"); g.addColorStop(0.5, "rgba(255,250,220,.18)"); g.addColorStop(1, "rgba(255,250,220,0)"); x.fillStyle = g; x.fill(); return (psyCn = cn);
+    x.beginPath(); x.moveTo(520, 214); x.lineTo(40, 0); x.lineTo(0, 250); x.closePath();
+    var g = x.createRadialGradient(520, 214, 4, 520, 214, 520); g.addColorStop(0, "rgba(255,252,225,.6)"); g.addColorStop(0.5, "rgba(255,250,220,.18)"); g.addColorStop(1, "rgba(255,250,220,0)"); x.fillStyle = g; x.fill(); return (psyCn = cn);
   }
   function psyBack(c, t) {
     var now = performance.now(), i, G = PW;
@@ -1899,7 +1903,12 @@ body.clean .overlay.show { display: flex; }
     for (i = 0; i < 26; i++) { var px = 700 + ((i * 97 + now * 0.008 * (1 + (i % 3))) % 420) - (now * 0.003 + i * 11) % 60, py = 340 + ((i * 53 + now * 0.012) % 340); R(c, px - (py - 340) * 0.28, py, 2, 2, "rgba(210,225,240," + (0.25 + 0.2 * Math.sin(now / 700 + i)).toFixed(2) + ")"); }
     // лампочка на шнуре
     PS(c, "M640 0 V92 Q646 106 640 112", "#0c0c0b", 3); R(c, 628, 100, 24, 14, "#1f201d", 3); E(c, 640, 126, 13, 15, "#34332a"); PS(c, "M634 120 l8 10 l-2 8", "rgba(0,0,0,.6)", 1.4);
-    c.save(); c.globalAlpha = on * (0.92 + 0.08 * Math.random()); c.drawImage(psyCone(), 680, 346); c.restore();
+    c.save(); c.globalAlpha = on * (0.92 + 0.08 * Math.random()); c.drawImage(psyCone(), 382, 276); c.restore();
+    // ручной фонарь на койке и обрывки ремней
+    PF(c, "M920 480 L968 474 L972 490 L924 496Z", "#23262a"); PF(c, "M904 482 L920 480 L924 496 L908 498Z", "#d8d6c4"); gdGl(c, 902, 490, 46, [255, 252, 225], 0.95 * on);
+    var sw = Math.sin(now / 1700) * 3 + (now < G.face1 ? Math.sin((now - G.face0) / 90) * 5 : 0);
+    PS(c, "M952 534 Q" + (954 + sw) + " 572 " + (950 + sw * 1.5) + " 612", "#2a1e16", 9); R(c, 940 + sw * 1.5, 608, 20, 12, "#6a4a30", 2);
+    PS(c, "M1120 534 Q" + (1118 - sw) + " 566 " + (1122 - sw * 1.5) + " 592", "#2a1e16", 9); PS(c, "M1122 592 l4 8 l-4 6", "#2a1e16", 5);
     // капля с потолка
     if (now > G.nextDrop && !G.drop0) { G.drop0 = now; }
     if (G.drop0) {
@@ -1918,23 +1927,11 @@ body.clean .overlay.show { display: flex; }
       E(c, 156 + (u - 0.5) * 8, 212, 22, 30, "#cfd6cc"); E(c, 146 + (u - 0.5) * 8, 205, 4.6, 6, "#030303"); E(c, 168 + (u - 0.5) * 8, 205, 4.6, 6, "#030303"); E(c, 157 + (u - 0.5) * 8, 224, 5, 8, "#1a0c0c");
       c.restore();
     }
-    c.save(); c.beginPath(); c.rect(0, 0, W, 610); c.clip(); // ноги рассказчика прячутся под одеялом
   }
   function psyFront(c, t) {
-    var now = performance.now(), i, sw = Math.sin(now / 1700) * 3 + (now < PW.face1 ? Math.sin((now - PW.face0) / 90) * 5 : 0);
-    c.restore(); // снять обрезку ног
-    // голый рваный матрас
-    PF(c, "M334 560 Q440 540 560 544 Q690 540 788 560 L800 648 L322 648Z", "#7d7660");
-    PF(c, "M334 560 Q440 540 560 544 Q690 540 788 560 L786 570 Q690 552 560 556 Q440 552 336 570Z", "#938c74");
-    PS(c, "M345 610 H775 M345 630 H775", "rgba(40,34,20,.3)", 2);
-    E(c, 470, 604, 40, 15, "rgba(70,52,28,.45)"); E(c, 640, 596, 30, 12, "rgba(60,30,24,.4)");
-    PF(c, "M500 570 L560 566 L590 590 L550 612 L506 598Z", "#16120e"); PS(c, "M512 592 q10 -14 20 0 q10 14 20 0 q10 -14 20 0 M508 580 q10 -10 20 0 q10 10 20 0", "#6a5a46", 2);
-    PS(c, "M352 566 Q" + (354 + sw) + " 590 " + (350 + sw * 1.5) + " 618", "#2a1e16", 10); PS(c, "M351 618 l4 8 l-4 6", "#2a1e16", 5);
-    PS(c, "M768 566 Q" + (766 - sw) + " 596 " + (770 - sw * 1.5) + " 636", "#2a1e16", 10); R(c, 758 - sw * 1.5, 632, 22, 12, "#6a4a30", 2);
-    PF(c, "M690 556 L736 546 L740 562 L694 572Z", "#23262a"); PF(c, "M736 546 L752 542 L756 560 L740 562Z", "#d8d6c4"); gdGl(c, 754, 552, 46, [255, 252, 225], 0.95 * PW.on);
-    // спинка в ногах
-    R(c, 330, 648, 460, 12, "#3a2a20", 4); for (i = 0; i < 12; i++) if (i !== 4 && i !== 8) R(c, 346 + i * 38, 660, 6, 50, "#3a2a20", 2);
-    R(c, 322, 648, 20, 70, "#4a3426", 4); R(c, 780, 648, 20, 70, "#4a3426", 4);
+    // сиденье и ножки стула
+    R(c, 434, 572, 212, 16, "#4a3426", 4); R(c, 436, 572, 208, 4, "#6a4a34", 2);
+    R(c, 440, 588, 12, 118, "#3a2a20", 3); R(c, 628, 588, 12, 118, "#3a2a20", 3); R(c, 440, 650, 200, 6, "#3a2a20", 2);
     if (PW.on < 0.9) { c.fillStyle = "rgba(0,0,0," + (0.55 * (1 - PW.on)).toFixed(2) + ")"; c.fillRect(0, 0, W, H); }
   }
   var psyLoc = { name: "Заброшенная психбольница", bg: psyBg, back: psyBack, front: psyFront, man: PW.man, face: [PW.man.x, PW.man.y] };
