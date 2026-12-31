@@ -312,7 +312,7 @@ body.clean .overlay.show { display: flex; }
   }
 
   function drawMan(c, m) {
-    var wint = cur === 8 || cur === 9, guard = cur === 11, lake = cur === 12, psy = cur === 13, jc = psy ? "#4f5240" : guard ? "#2c3850" : lake ? "#4a5a5c" : "#3d5a4a";
+    var wint = cur === 8 || cur === 9 || cur === 14, guard = cur === 11, lake = cur === 12, psy = cur === 13, jc = psy ? "#4f5240" : guard ? "#2c3850" : lake ? "#4a5a5c" : "#3d5a4a";
     // ноги
     R(c, 236, 540, 188, 66, "#262a35", 30);
     R(c, 246, 590, 74, 96, "#2d3240", 24);
@@ -1930,7 +1930,98 @@ body.clean .overlay.show { display: flex; }
   }
   var psyLoc = { name: "Заброшенная психбольница", bg: psyBg, back: psyBack, front: psyFront, man: PW.man, face: [PW.man.x, PW.man.y] };
 
-  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc, lakeLoc, psyLoc];
+  /* ----- 14. Старая метеостанция в тайге ----- */
+  var MET = { man: { x: 600, y: 340, s: 0.9 }, loc: -1, sil0: 0, sil1: 0, nextSil: 0, gust: 0, gustEnd: 0, nextGust: 0, ang: 0, last: 0, vane: 0, aur: null, sfx: null };
+  function metTree(c, x, y, h, w, col, snow) {
+    var l = "", r = "", k, wk, yk;
+    for (k = 1; k <= 5; k++) { wk = w * k / 5; yk = y - h + h * k / 5; l += " L" + (x - wk) + " " + yk + " L" + (x - wk * 0.45) + " " + (yk - h * 0.045); r = " L" + (x + wk * 0.45) + " " + (yk - h * 0.045) + " L" + (x + wk) + " " + yk + r; }
+    PF(c, "M" + x + " " + (y - h) + l + " L" + (x - w * 0.12) + " " + (y + 6) + " L" + (x + w * 0.12) + " " + (y + 6) + r + "Z", col);
+    if (snow) for (k = 1; k <= 4; k++) { wk = w * k / 5; yk = y - h + h * k / 5; PS(c, "M" + (x - wk * 0.9) + " " + (yk - h * 0.02) + " L" + (x - wk * 0.3) + " " + (yk - h * 0.05) + " L" + (x + wk * 0.4) + " " + (yk - h * 0.05) + " L" + (x + wk * 0.9) + " " + (yk - h * 0.02), snow, 2.2); }
+  }
+  function metAurora() {
+    if (MET.aur) return MET.aur; var cn = document.createElement("canvas"); cn.width = 1360; cn.height = 320; var x = cn.getContext("2d"), rn = rng(77), i;
+    for (i = 0; i < 226; i++) {
+      var px = i * 6, hh = 60 + 80 * (0.5 + 0.5 * Math.sin(i * 0.07)) + rn() * 40, base = 230 + 30 * Math.sin(i * 0.035);
+      var g = x.createLinearGradient(0, base - hh, 0, base + 30); g.addColorStop(0, "rgba(80,255,170,0)"); g.addColorStop(0.55, "rgba(70,230,160,.5)"); g.addColorStop(1, "rgba(60,200,150,0)");
+      x.fillStyle = g; x.fillRect(px, base - hh, 7, hh + 30);
+    }
+    return (MET.aur = cn);
+  }
+  function metBg(c) {
+    var rnd = rng(121), i, x;
+    R(c, 0, 0, W, 420, LG(c, 0, 0, 0, 420, [[0, "#03070f"], [0.55, "#0e1823"], [1, "#25364a"]]));
+    for (i = 0; i < 70; i++) E(c, rnd() * W, rnd() * 260, 1, 1, "rgba(215,228,245," + (0.2 + rnd() * 0.5).toFixed(2) + ")");
+    // дальний лес
+    R(c, 0, 410, W, 50, "#0a131b");
+    for (x = -10; x < W + 30; x += 24) metTree(c, x, 420, 90 + rnd() * 90, 20 + rnd() * 10, "#0b151d", "rgba(120,150,175,.3)");
+    for (x = -20; x < W + 40; x += 40) metTree(c, x + rnd() * 10, 446, 150 + rnd() * 100, 34 + rnd() * 12, "#060d13", "rgba(110,140,165,.35)");
+    // снег
+    R(c, 0, 440, W, 280, LG(c, 0, 440, 0, 720, [[0, "#2f4256"], [0.5, "#223244"], [1, "#16212d"]]));
+    for (i = 0; i < 14; i++) E(c, rnd() * W, 470 + rnd() * 240, 60 + rnd() * 160, 6 + rnd() * 14, "rgba(130,160,185," + (0.1 + rnd() * 0.12).toFixed(2) + ")");
+    for (i = 0; i < 16; i++) { var fx = 640 + i * 24 - (i % 2) * 6, fy = 700 - i * 14; E(c, fx, fy, 6, 2.6, "rgba(8,14,22,.55)"); }
+    // метеобудка слева
+    E(c, 210, 492, 90, 12, "rgba(5,10,16,.5)");
+    R(c, 168, 456, 8, 40, "#c9d0d4", 1); R(c, 244, 456, 8, 40, "#c9d0d4", 1);
+    R(c, 150, 380, 120, 78, "#d9dee1", 3); for (i = 0; i < 9; i++) PS(c, "M154 " + (388 + i * 8) + " H266", "rgba(60,70,78,.55)", 2);
+    PF(c, "M144 382 L276 382 L268 366 L152 366Z", "#e9eef2"); PF(c, "M144 382 L276 382 L274 386 L146 386Z", "rgba(40,50,60,.45)");
+    R(c, 150, 380, 120, 78, "rgba(10,20,40,.35)", 3);
+    // мачта
+    R(c, 326, 176, 8, 300, "#3a3f43", 1); PS(c, "M330 200 L252 480 M330 200 L412 480 M330 260 L300 476", "rgba(10,14,18,.75)", 1.4);
+    PS(c, "M318 250 H342 M320 330 H340", "#3a3f43", 3);
+    // домик справа
+    E(c, 1030, 486, 190, 14, "rgba(5,10,16,.5)");
+    R(c, 868, 332, 330, 150, "#34261a", 2); for (i = 0; i < 10; i++) { PS(c, "M868 " + (340 + i * 15) + " H1198", "#241810", 2.4); E(c, 868, 340 + i * 15, 7, 6.5, "#3d2d1f"); E(c, 1198, 340 + i * 15, 7, 6.5, "#3d2d1f"); }
+    R(c, 1112, 246, 34, 72, "#2a2220"); R(c, 1106, 240, 46, 10, "#cfdbe6", 3);
+    PF(c, "M846 336 L1033 244 L1220 336Z", "#2a2018"); PF(c, "M840 340 L1033 236 L1226 340 L1210 344 L1033 256 L856 344Z", "#d3dfe9"); PF(c, "M840 340 L1033 236 L1226 340 L1214 346 L1033 262 L852 346Z", "rgba(30,50,80,.25)");
+    R(c, 1088, 388, 58, 94, "#241810", 2); E(c, 1136, 436, 3, 3, "#8a7a5c");
+    R(c, 892, 352, 108, 78, "#16100a", 3); // окно (свет рисуется в back)
+    R(c, 868, 478, 330, 10, "#e1ebf3", 5);
+    PS(c, "M1033 250 Q690 296 336 178", "rgba(8,12,16,.8)", 1.3);
+    // фонарный столб
+    R(c, 818, 336, 8, 150, "#26292b", 1); PF(c, "M800 338 L844 338 L836 322 L808 322Z", "#2a2d2f"); R(c, 806, 338, 32, 7, "#ffe2a0", 2);
+    // тропа к двери: следы уже нарисованы; большие ели по краям
+    metTree(c, 36, 700, 520, 120, "#04090e", "rgba(100,130,155,.4)"); metTree(c, 1252, 720, 560, 130, "#04090e", "rgba(100,130,155,.4)");
+    metTree(c, 140, 560, 300, 70, "#05090d", "rgba(100,130,155,.35)");
+  }
+  function metBack(c, t) {
+    var now = performance.now(), G = MET, i;
+    if (G.loc !== cur) { G.loc = cur; G.sil1 = 0; G.nextSil = now + 14000; G.gust = 0; G.gustEnd = 0; G.nextGust = now + 9000; G.last = now; }
+    var dt = Math.min(60, now - G.last); G.last = now;
+    if (now > G.nextSil && now > G.sil1) { G.sil0 = now; G.sil1 = now + 5200; G.nextSil = now + 32000 + Math.random() * 30000; if (G.sfx) G.sfx("morse"); }
+    if (now > G.nextGust && now > G.gustEnd) { G.gust0 = now; G.gustEnd = now + 4000; G.nextGust = now + 13000 + Math.random() * 14000; if (G.sfx) G.sfx("gust"); }
+    var gv = now < G.gustEnd ? Math.sin((now - G.gust0) / 4000 * Math.PI) : 0;
+    G.ang += dt * (0.004 + 0.016 * gv); G.vane += (gv * 0.5 - G.vane) * 0.03;
+    // северное сияние
+    c.save(); c.globalAlpha = 0.55 + 0.2 * Math.sin(now / 4300); c.globalCompositeOperation = "screen"; c.drawImage(metAurora(), -40 + 30 * Math.sin(now / 9000), 20); c.restore();
+    // окно домика с тёплым светом
+    var fl = 0.9 + 0.1 * Math.random();
+    R(c, 892, 352, 108, 78, "rgba(232,170,80," + (0.92 * fl).toFixed(2) + ")", 3); R(c, 892, 352, 108, 78, LG(c, 0, 352, 0, 430, [[0, "rgba(255,225,150,.25)"], [1, "rgba(120,60,10,.25)"]]), 3);
+    if (now < G.sil1) { var u = (now - G.sil0) / (G.sil1 - G.sil0), sx = 912 + u * 70; c.save(); c.beginPath(); c.rect(892, 352, 108, 78); c.clip(); PF(c, "M" + (sx - 15) + " 432 L" + (sx - 13) + " 388 Q" + (sx - 15) + " 378 " + sx + " 376 Q" + (sx + 15) + " 378 " + (sx + 13) + " 388 L" + (sx + 15) + " 432Z", "#0b0705"); E(c, sx, 366, 10, 12, "#0b0705"); c.restore(); }
+    R(c, 892, 388, 108, 5, "#2a1c10"); R(c, 942, 352, 5, 78, "#2a1c10"); R(c, 889, 349, 114, 5, "#1c130c"); R(c, 889, 428, 114, 5, "#1c130c");
+    gdGl(c, 946, 392, 130, [255, 180, 90], 0.45 * fl); gdGl(c, 946, 478, 110, [255, 180, 90], 0.2 * fl);
+    // фонарь у домика
+    gdGl(c, 822, 340, 190, [255, 205, 130], 0.55 * (0.9 + 0.1 * Math.random())); gdGl(c, 822, 480, 120, [255, 205, 130], 0.2);
+    // дым из трубы
+    for (i = 0; i < 6; i++) { var q = ((now / 4200) + i / 6) % 1; E(c, 1129 + q * (46 + 30 * gv) + Math.sin(q * 6 + i) * 6, 240 - q * 130, 8 + q * 22, 6 + q * 16, "rgba(170,185,200," + (0.3 * (1 - q)).toFixed(2) + ")"); }
+    // анемометр и флюгер на мачте
+    c.save(); c.translate(330, 164); PS(c, "M0 12 V-2", "#3a3f43", 3);
+    for (i = 0; i < 3; i++) { var a = G.ang + i * TAU / 3, cx = Math.cos(a) * 16, cy = Math.sin(a) * 3.4; PS(c, "M0 0 L" + cx + " " + cy, "#3a3f43", 2); E(c, cx, cy, 5, 4.6, "#c9ced1"); }
+    c.restore();
+    c.save(); c.translate(330, 244); c.rotate(G.vane); PF(c, "M-24 0 L16 -4 L22 0 L16 4Z", "#aeb4b8"); PF(c, "M-24 0 L-34 -9 L-34 9Z", "#aeb4b8"); c.restore();
+    // снег: дальний слой
+    var sl = 0.6 + gv * 2.2;
+    c.fillStyle = "rgba(215,228,245,.55)";
+    for (i = 0; i < 90; i++) { var fx = ((i * 97 + now * 0.012 * (0.5 + (i % 3) * 0.4) * (1 + gv * 2.5)) % 1320) - 20, fy = (i * 53 + now * 0.05 * (0.7 + (i % 4) * 0.2)) % 740; c.fillRect(fx, fy, 2, 2 + sl); }
+  }
+  function metFront(c, t) {
+    var now = performance.now(), i, gv = now < MET.gustEnd ? Math.sin((now - MET.gust0) / 4000 * Math.PI) : 0;
+    E(c, 600, 720, 220, 34, "rgba(40,58,76,.95)"); E(c, 560, 706, 120, 14, "rgba(120,150,175,.18)");
+    c.fillStyle = "rgba(235,242,252,.8)";
+    for (i = 0; i < 36; i++) { var fx = ((i * 211 + now * 0.02 * (0.6 + (i % 3) * 0.5) * (1 + gv * 3)) % 1340) - 30, fy = (i * 97 + now * 0.09 * (0.7 + (i % 4) * 0.25)) % 760; c.fillRect(fx, fy, 3, 3); }
+  }
+  var metLoc = { name: "Метеостанция в тайге", bg: metBg, back: metBack, front: metFront, man: MET.man, face: [MET.man.x, MET.man.y] };
+
+  var LOCS = [fireLoc, nurseryLoc, basementLoc, forestLoc, hospLoc, atticLoc, cemeteryLoc, churchLoc, truckLoc, taxiLoc, tvLoc, guardLoc, lakeLoc, psyLoc, metLoc];
   var cur = 0, fade = 0, fadeDir = 0, pending = -1;
 
   function buildBg(i) {
@@ -2319,8 +2410,8 @@ body.clean .overlay.show { display: flex; }
     });
   }
 
-  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3, 0.65, 0.85];
-  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1, 1, 1]; // выравнивание громкости между локациями
+  var REVERB = [0.14, 0.5, 0.6, 0.45, 0.4, 0.6, 0.45, 0.95, 0.1, 0.1, 0.5, 0.3, 0.65, 0.85, 0.4];
+  var TRIM = [0.4, 1.1, 1.0, 0.4, 1.4, 1.25, 0.9, 1.1, 1, 1, 1, 1, 1, 1, 1]; // выравнивание громкости между локациями
   // общий звук салона: двигатель (низкий «ход» с пульсацией), дорога, ветер
   function vehScene(s, taxi) {
     var o = s.keep(ctx.createOscillator()); o.type = "triangle"; o.frequency.value = taxi ? 34 : 28;
@@ -2588,6 +2679,27 @@ body.clean .overlay.show { display: flex; }
         if (kind === "drip") { tone(s.g, "sine", 1250, 520, t, 0.1, 0.07, 0.003); tone(s.g, "sine", 1000, 450, t + 0.22, 0.08, 0.03, 0.003); }
         else if (kind === "flicker") { for (k = 0; k < 10; k++) if (k % 3 === 1 || k === 9) { burst(s.g, t + k * 0.09, 0.012, 0.09, "bandpass", 2600, 2); tone(s.g, "square", 700, 300, t + k * 0.09, 0.015, 0.02, 0.001); } }
         else if (kind === "face") { for (k = 0; k < 3; k++) { tone(s.g, "sine", 135, 62, t + 0.7 + k * 0.5, 0.14, 0.2, 0.005); burst(s.g, t + 0.7 + k * 0.5, 0.05, 0.05, "lowpass", 600, 0.6); } }
+      };
+      return s;
+    },
+    // 14. Метеостанция: ветер, порывы, далёкий волк, обрывки морзянки
+    function (s) {
+      s.wind(0.016, 520);
+      s.every(60000, 120000, function () {
+        var t = now0(), v = rnd(0.9, 1.1); tone(s.g, "sine", 330 * v, 560 * v, t, 1.5, 0.045, 0.4); tone(s.g, "sine", 560 * v, 300 * v, t + 1.5, 2.0, 0.045, 0.2);
+      });
+      MET.sfx = function (kind) {
+        if (s.dead) return; var t = now0(), k;
+        if (kind === "gust") {
+          var n = ctx.createBufferSource(); n.buffer = PB; n.loop = true;
+          var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(1100, t + 1.9); f.frequency.linearRampToValueAtTime(350, t + 4);
+          var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 1.9); g.gain.linearRampToValueAtTime(0.0001, t + 4);
+          n.connect(f); f.connect(g); g.connect(s.g); n.start(t, Math.random() * 5, 4.2);
+        } else if (kind === "morse") {
+          var pat = [0.1, 0.1, 0.1, 0.3, 0.3, 0.3, 0.1, 0.1, 0.1], tt = t + 0.4, f2 = ctx.createBiquadFilter();
+          f2.type = "lowpass"; f2.frequency.value = 1500; f2.connect(s.g);
+          for (k = 0; k < pat.length; k++) { tone(f2, "sine", 760, 0, tt, pat[k], 0.03, 0.004); tt += pat[k] + 0.11; }
+        }
       };
       return s;
     }
